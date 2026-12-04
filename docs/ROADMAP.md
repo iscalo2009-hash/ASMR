@@ -11,3 +11,6 @@
 - Exportar WAV 24 bits/FLAC/Opus; A/B igualado, pruebas de horas, latencia, clicks y estabilidad de ruido. No prometer cosquillas.
 ## Estado inicial 0.1
 Web Audio provisional, escenario, micrófono, grabación de mezcla y voz en formato del dispositivo, movimientos JSON, importación local y presets. No hay motor nativo ni separación neuronal aún; no hay editor completo, exportación lossless ni biblioteca remota. La grabación acumula chunks en RAM: no usar para sesiones largas hasta completar almacenamiento nativo.
+
+## 0.2
+DSP espectral en AudioWorklet con calibración explícita y residual centrado. Corrección moderada de campo cercano por oído. No IA neuronal ni HRTF medidas todavía. Pendientes pruebas en Windows, captura nativa a disco y exportación sin pérdida.

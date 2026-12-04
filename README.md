@@ -1,4 +1,4 @@
-# ASMR Creator · 0.1.0
+# ASMR Creator · 0.2.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -15,3 +15,6 @@ Node 22+, Rust estable, WebView2 y herramientas C++ de Visual Studio para compil
 GitHub Actions genera instalador Windows NSIS en Artifacts. El ejecutable no está firmado. No se suben grabaciones ni credenciales. Los sonidos importados permanecen en memoria durante la sesión; los presets quedan en el almacenamiento local.
 
 Ver docs/ROADMAP.md para funciones pendientes.
+
+## Novedades 0.2
+Calibración de ruido de tres segundos, separación espectral STFT conservadora a dos buses, residual centrado independiente y corrección aproximada de ILD en bajas frecuencias. El procesamiento se ejecuta en AudioWorklet. Sin modelo neuronal aún. Calibrar sin hablar; si se atenúan detalles, bajar intensidad. Un residual alto puede contener voz. El modo sin calibración conserva la señal, salvo filtro subsónico. Ver docs/ACOUSTICS.md.
