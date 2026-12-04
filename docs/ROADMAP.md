@@ -32,3 +32,6 @@ Quality correction on clean vocal path (bounded adaptive EQ informed by neural n
 
 ## 0.8
 Native Tauri disk writer, synchronous two-bus capture at context rate, PCM24 WAV segments, incremental headers, bounded IPC queue and JSONL automation, timeline markers and range export. Recovery is partial: valid completed chunks remain; automatic recovery UI, full timeline editing, replay and FLAC pending. Verify long session and audio synchronization on Windows.
+
+## 0.9
+Neural guidance now operates in eight bands rather than one scalar. Protected activity, stable-pause noise adaptation, profiles and diagnostics. No new neural model or trained ASMR classifier; evaluate real recordings before stronger enhancement. Editor and library roadmap unchanged.
