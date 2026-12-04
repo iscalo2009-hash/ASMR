@@ -19,9 +19,9 @@ export function generateSound(item,rate=48000){
  else if(k==='water'){v=fast*(.6+.25*Math.sin(t*2.1)+.15*Math.sin(t*3.7))+slow*.4}
  else if(k==='waves'){v=(fast*.65+slow*1.4)*(.25+.75*(.5+.5*Math.sin(t*.65+Math.sin(t*.19))))}
  else if(k==='wind'){v=(slow*2.1+fast*.25)*(.4+.25*Math.sin(t*.77)+.25*Math.sin(t*.31))}
- else if(k==='drops'){if(rng()<level*2.5/rate){env=.2+rng()*.6;freq=550+rng()*1400;phase=0}env*=Math.exp(-1/(rate*.075));phase+=2*Math.PI*freq/rate;freq*=.99998;v=env*(Math.sin(phase)*.6+fast*.3)}
+ else if(k==='drops'){if(i===Math.floor(rate*.25)||rng()<level*2.5/rate){env=.2+rng()*.6;freq=550+rng()*1400;phase=0}env*=Math.exp(-1/(rate*.075));phase+=2*Math.PI*freq/rate;freq*=.99998;v=env*(Math.sin(phase)*.6+fast*.3)}
  else if(k==='fire'){if(rng()<level*18/rate)env+=rng()*.6;env*=Math.exp(-1/(rate*.009));v=slow*.65+fast*.1+env*(w-fast)}
- else if(k==='paper'||k==='fabric'){if(rng()<level*3/rate){env=.1+rng()*.4;decay=(k==='fabric'?.34:.12)+rng()*.35}env*=Math.exp(-1/(rate*Math.max(.02,decay)));v=env*(k==='fabric'?fast*.8+slow:((w-fast)*.6+fast*.5))}
+ else if(k==='paper'||k==='fabric'){if(i===Math.floor(rate*.25)||rng()<level*3/rate){env=.1+rng()*.4;decay=(k==='fabric'?.34:.12)+rng()*.35}env*=Math.exp(-1/(rate*Math.max(.02,decay)));v=env*(k==='fabric'?fast*.8+slow:((w-fast)*.6+fast*.5))}
  else if(k==='pink'){v=fast*.45+slow*1.65+brown*.45}
  else if(k==='brown'){v=brown*1.8+slow*.3}
  else if(k==='white'){v=w*.35+fast*.25}
