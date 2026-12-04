@@ -17,3 +17,6 @@ DSP espectral en AudioWorklet con calibración explícita y residual centrado. C
 
 ## 0.3
 Director acústico heurístico en tiempo real, memoria corta de lados, actividad/pausas, trayectorias suaves sin atravesar la cabeza, micromovimientos y control manual prioritario. HRTF de campo cercano medidas siguen pendientes: dataset KEMAR https://zenodo.org/records/7626148 (83.448 posiciones, 0.20–1.10 m). No se descarga automáticamente ni se presenta la HRTF genérica como medida. Pendientes importación/convolución de datos, motor nativo, IA neuronal y edición multipista.
+
+## 0.4
+Importador HRF1, conversor SOFA KEMAR con checksum, workflow separado para paquete medido, convolución doble con transición y remuestreo. Dataset no incluido hasta generar artifact; validar conversión real, escuchar resultado y ajustar niveles. IA neuronal y captura a disco pendientes.

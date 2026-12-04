@@ -12,3 +12,6 @@ src-tauri/icons/
 *.ogg
 *.asmrproject
 recordings/
+
+*.sofa
+*.hrf

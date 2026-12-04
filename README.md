@@ -1,4 +1,4 @@
-# ASMR Creator · 0.3.0
+# ASMR Creator · 0.4.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -21,3 +21,6 @@ Calibración de ruido de tres segundos, separación espectral STFT conservadora 
 
 ## 0.3: director y movimiento
 Modos manual, asistido y automático (requiere calibración de ruido), pausas acústicas, permanencias y movimientos de aproximación/retirada. Control manual bloquea el automático hasta reanudar. Las acciones espaciales recorren arcos, no atraviesan la cabeza. No es reconocimiento lingüístico ni IA neuronal. El detector usa energía relativa al ruido calibrado y puede confundir texturas con voz.
+
+## 0.4: respuestas medidas opcionales
+Actions > KEMAR acoustic pack. Descarga el artifact, extrae el .hrf y cárgalo en Motor binaural antes de activar el micrófono. Sin paquete se conserva el motor provisional. Se seleccionan mediciones cercanas y se cruzan dos convoluciones en 75 ms; no es interpolación continua. Fuera de cobertura se usa la medición próxima. No se aplica HRTF ni ILD genérica adicional. La IA neuronal sigue pendiente.

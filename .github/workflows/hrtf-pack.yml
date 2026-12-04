@@ -1,0 +1,28 @@
+name: KEMAR acoustic pack
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/convert_hrtf.py
+      - .github/workflows/hrtf-pack.yml
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy h5py
+      - run: curl --fail --location --retry 3 'https://zenodo.org/records/7626148/files/KEMAR_NFHRIRmea_1cm.sofa?download=1' -o kemar.sofa
+      - run: python tools/convert_hrtf.py kemar.sofa KEMAR-NearField.hrf --verify-kemar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KEMAR-NearField
+          path: |
+            KEMAR-NearField.hrf
+            docs/HRTF_LICENSE.md
+          if-no-files-found: error
