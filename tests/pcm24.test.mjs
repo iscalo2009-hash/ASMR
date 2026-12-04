@@ -1,0 +1,1 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {pcm24} from '../public/pcm24.mjs';test('PCM24 little endian boundaries and invalid inputs',()=>{const b=new Uint8Array(3);for(const [v,w] of [[0,[0,0,0]],[-1,[0,0,128]],[1,[255,255,127]],[2,[255,255,127]],[NaN,[0,0,0]]]){pcm24(v,b,0);assert.deepEqual([...b],w)}});

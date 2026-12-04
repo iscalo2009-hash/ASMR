@@ -29,3 +29,6 @@ Corrected binary header mismatch that blocked full KEMAR build. RNNoise local in
 
 ## 0.7
 Quality correction on clean vocal path (bounded adaptive EQ informed by neural noise guidance); 108 procedural sound variants with gallery, search, favorites, simultaneous playback and eight soundboard slots. Real recorded sample packs, Freesound API, disk recording and editor still pending. No extra neural restoration model yet.
+
+## 0.8
+Native Tauri disk writer, synchronous two-bus capture at context rate, PCM24 WAV segments, incremental headers, bounded IPC queue and JSONL automation, timeline markers and range export. Recovery is partial: valid completed chunks remain; automatic recovery UI, full timeline editing, replay and FLAC pending. Verify long session and audio synchronization on Windows.

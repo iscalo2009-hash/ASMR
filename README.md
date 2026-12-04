@@ -1,4 +1,4 @@
-# ASMR Creator · 0.7.0
+# ASMR Creator · 0.8.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -33,3 +33,6 @@ Neural guidance of calibrated spectral mask via local WASM RNNoise analysis side
 
 ## 0.7
 Adaptive vocal EQ guided by calibrated spectral evidence and RNNoise factor; 108 built-in procedural sound variants with search, categories, favorites, scene insertion and eight keyboard soundboard slots. Real recordings still require import. See docs/QUALITY_AND_LIBRARY.md.
+
+## 0.8
+Desktop PCM24 WAV recording to local app data, dry mono and wet stereo from one capture worklet, 30-minute segments, automation JSONL and timeline markers, non-destructive range export. No browser fallback for recording. Native Windows testing pending. The timeline displays events; complete multitrack remix and FLAC still pending.

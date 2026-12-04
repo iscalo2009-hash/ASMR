@@ -52,6 +52,7 @@ jobs:
           if (!(Test-Path dist/acoustics/KEMAR-NearField.hrf)) { throw 'Missing bundled KEMAR' }
           if (!(Get-ChildItem dist -Recurse -Filter '*.wasm')) { throw 'Missing neural WASM' }
       - run: npm run tauri icon app-icon.svg
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri build
       - uses: actions/upload-artifact@v4
         with:
