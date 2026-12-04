@@ -1,5 +1,5 @@
 import {constrain,microOffset} from './presets.mjs';
-import {nearField} from '../public/noise-dsp.mjs';
+import {nearField} from './near-field.mjs';
 export type Source={id:string;name:string;position:number[];volume:number;detail:number;micro:number;loop:boolean;buffer?:AudioBuffer;playing:boolean;input?:AudioNode;node?:AudioBufferSourceNode;pan?:PannerNode;gain?:GainNode;eq?:BiquadFilterNode;nearNodes?:BiquadFilterNode[];routing?:AudioNode[]};
 export class Studio{
  ctx?:AudioContext;mix?:DynamicsCompressorNode;out?:MediaStreamAudioDestinationNode;monitor?:GainNode;stream?:MediaStream;mic?:Source;dry?:MediaRecorder;wet?:MediaRecorder;started=0;events:any[]=[];saved: {name:string,blob:Blob}[]=[];timer?:number; sources:Source[]=[];noise?:AudioWorkletNode;ambient?:GainNode;noiseStatus='Sin calibrar';noiseStrength=.55;textureProtection=.8;ambientAmount=.12;micDb=-120;remaining=0;nearAmount=.8;micPending=false;

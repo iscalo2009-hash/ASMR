@@ -5,12 +5,6 @@ export function fft(re,im,inverse=false){
  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
 }
 
-export function nearField(position,amount=1){
- const [x,y,z]=position,r=Math.max(.115,Math.hypot(x,y,z)),side=x/r,near=Math.max(0,Math.min(1,(.5-r)/.385));
- const delta=4*near*side*Math.max(0,Math.min(1,amount));
- return [-delta/2,delta/2];
-}
-
 export class SpectralNoise{
  constructor(rate=48000,n=1024){
   this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;
