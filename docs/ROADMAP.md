@@ -14,3 +14,6 @@ Web Audio provisional, escenario, micrófono, grabación de mezcla y voz en form
 
 ## 0.2
 DSP espectral en AudioWorklet con calibración explícita y residual centrado. Corrección moderada de campo cercano por oído. No IA neuronal ni HRTF medidas todavía. Pendientes pruebas en Windows, captura nativa a disco y exportación sin pérdida.
+
+## 0.3
+Director acústico heurístico en tiempo real, memoria corta de lados, actividad/pausas, trayectorias suaves sin atravesar la cabeza, micromovimientos y control manual prioritario. HRTF de campo cercano medidas siguen pendientes: dataset KEMAR https://zenodo.org/records/7626148 (83.448 posiciones, 0.20–1.10 m). No se descarga automáticamente ni se presenta la HRTF genérica como medida. Pendientes importación/convolución de datos, motor nativo, IA neuronal y edición multipista.

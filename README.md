@@ -1,4 +1,4 @@
-# ASMR Creator · 0.2.0
+# ASMR Creator · 0.3.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -18,3 +18,6 @@ Ver docs/ROADMAP.md para funciones pendientes.
 
 ## Novedades 0.2
 Calibración de ruido de tres segundos, separación espectral STFT conservadora a dos buses, residual centrado independiente y corrección aproximada de ILD en bajas frecuencias. El procesamiento se ejecuta en AudioWorklet. Sin modelo neuronal aún. Calibrar sin hablar; si se atenúan detalles, bajar intensidad. Un residual alto puede contener voz. El modo sin calibración conserva la señal, salvo filtro subsónico. Ver docs/ACOUSTICS.md.
+
+## 0.3: director y movimiento
+Modos manual, asistido y automático (requiere calibración de ruido), pausas acústicas, permanencias y movimientos de aproximación/retirada. Control manual bloquea el automático hasta reanudar. Las acciones espaciales recorren arcos, no atraviesan la cabeza. No es reconocimiento lingüístico ni IA neuronal. El detector usa energía relativa al ruido calibrado y puede confundir texturas con voz.
