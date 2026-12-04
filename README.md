@@ -1,4 +1,4 @@
-# ASMR Creator · 0.5.0
+# ASMR Creator · 0.6.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -27,3 +27,6 @@ Actions > KEMAR acoustic pack. Descarga el artifact, extrae el .hrf y cárgalo e
 
 ## 0.5: base integrada obligatoria
 El instalador incluye las 83.448 posiciones medidas, convertido a HRF1 sin submuestreo. CI descarga, verifica y cachea los datos, valida las respuestas y falla si faltan. Al iniciar se carga automáticamente; no requiere internet ni archivos separados en el PC del usuario. Para desarrollo local generar public/acoustics/KEMAR-NearField.hrf con tools/convert_hrtf.py y el SOFA oficial, y copiar docs/HRTF_LICENSE.md. El motor sigue siendo Web Audio con selección por dirección/distancia y crossfade, no interpolación continua. IA neuronal pendiente.
+
+## 0.6: RNNoise local
+Neural guidance of calibrated spectral mask via local WASM RNNoise analysis sidechain; no direct mixing of unaligned model output. Original, residual and binaural monitor selection. Fixed HRF1 magic to match converter. See docs/NEURAL.md. Model loading and Windows runtime need validation.

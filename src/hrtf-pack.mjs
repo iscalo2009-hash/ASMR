@@ -1,5 +1,5 @@
 export function parsePack(buffer){
- const view=new DataView(buffer);if(buffer.byteLength<12||view.getUint32(0,true)!==0x31524648)throw Error('Paquete HRF1 inválido');
+ const view=new DataView(buffer);if(buffer.byteLength<12||view.getUint32(0,true)!==0x31465248)throw Error('Paquete HRF1 inválido');
  const bytes=view.getUint32(4,true);if(bytes<2||bytes>1e6||8+bytes>buffer.byteLength)throw Error('Cabecera inválida');
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,bytes)));
  const {rate,taps,count}=meta;if(!Number.isInteger(rate)||rate<16000||rate>192000||!Number.isInteger(taps)||taps<16||taps>4096||!Number.isInteger(count)||count<1||count>100000)throw Error('Dimensiones no admitidas');

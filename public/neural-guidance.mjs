@@ -1,0 +1,1 @@
+export function neuralGuidance(raw,denoised,amount,protection){if(!Number.isFinite(raw)||!Number.isFinite(denoised)||raw<1e-10)return 1;const clamp=(x)=>Math.max(0,Math.min(1,x));const evidence=clamp(1-Math.sqrt(Math.max(0,denoised)/raw));return 1+.65*clamp(amount)*(1-.65*clamp(protection))*evidence}

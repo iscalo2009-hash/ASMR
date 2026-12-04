@@ -7,7 +7,7 @@ export function fft(re,im,inverse=false){
 
 export class SpectralNoise{
  constructor(rate=48000,n=1024){
-  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;
+  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;this.neuralFactor=1;
  }
  calibrate(seconds=3){this.cal=Math.max(1,Math.ceil(seconds*this.rate/this.h));this.count=0;this.ready=false;this.finished=false;this.noise.fill(0);this.gains.fill(1)}
  frame(){
@@ -21,7 +21,7 @@ export class SpectralNoise{
     const freq=k*this.rate/n;
     const protection=(freq>=1200&&freq<=12000)?this.protect:0;
     // A modest spectral floor protects quiet textures; high-SNR bins stay unchanged.
-    const floor=1-this.strength*(.78-.35*protection);
+    const floor=Math.max(.22,1-this.strength*(.78-.35*protection)*this.neuralFactor);
     const probability=Math.max(0,Math.min(1,(5-ratio)/4));
     target=1-(1-floor)*probability;
    }

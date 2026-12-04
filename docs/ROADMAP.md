@@ -23,3 +23,6 @@ Importador HRF1, conversor SOFA KEMAR con checksum, workflow separado para paque
 
 ## 0.5
 Base KEMAR completa obligatoria en el instalador, carga automática, acceso a respuestas sin duplicar el buffer alineado, índice por dirección y búsqueda binaria de radios. CI verifica checksum y cobertura completa. La generación y prueba Windows deben confirmarse; aún no se han integrado IA neuronal, biblioteca ni grabación nativa.
+
+## 0.6
+Corrected binary header mismatch that blocked full KEMAR build. RNNoise local integrated as sidechain for conservative spectral noise guidance, not a direct full neural separator. Added independent original/residual/binaural monitoring. Remaining: perceptual testing and real neural validation, full library, editor, continuous disk capture and lossless export.
