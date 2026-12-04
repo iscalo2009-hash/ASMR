@@ -20,3 +20,6 @@ Director acústico heurístico en tiempo real, memoria corta de lados, actividad
 
 ## 0.4
 Importador HRF1, conversor SOFA KEMAR con checksum, workflow separado para paquete medido, convolución doble con transición y remuestreo. Dataset no incluido hasta generar artifact; validar conversión real, escuchar resultado y ajustar niveles. IA neuronal y captura a disco pendientes.
+
+## 0.5
+Base KEMAR completa obligatoria en el instalador, carga automática, acceso a respuestas sin duplicar el buffer alineado, índice por dirección y búsqueda binaria de radios. CI verifica checksum y cobertura completa. La generación y prueba Windows deben confirmarse; aún no se han integrado IA neuronal, biblioteca ni grabación nativa.

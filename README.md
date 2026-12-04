@@ -1,8 +1,8 @@
-# ASMR Creator · 0.4.0
+# ASMR Creator · 0.5.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
-Escena 3D arrastrable, micrófono, fuentes de audio importadas, monitorización opcional, presets personalizados, grabación original y mezcla estéreo descargables. Usa Web Audio HRTF genérica y atenuación de proximidad aproximada; no son todavía las HRTF medidas de campo cercano ni el motor nativo definitivo. La grabación depende de los codecs y permisos de WebView2. No es edición multipista completa.
+Escena 3D arrastrable, micrófono, fuentes de audio importadas, monitorización opcional, presets personalizados, grabación original y mezcla estéreo descargables. Usa convolución Web Audio con la base KEMAR integrada. El motor nativo definitivo sigue pendiente. La grabación depende de los codecs y permisos de WebView2. No es edición multipista completa.
 
 ## Ejecutar
 Node 22+, Rust estable, WebView2 y herramientas C++ de Visual Studio para compilar en Windows.
@@ -24,3 +24,6 @@ Modos manual, asistido y automático (requiere calibración de ruido), pausas ac
 
 ## 0.4: respuestas medidas opcionales
 Actions > KEMAR acoustic pack. Descarga el artifact, extrae el .hrf y cárgalo en Motor binaural antes de activar el micrófono. Sin paquete se conserva el motor provisional. Se seleccionan mediciones cercanas y se cruzan dos convoluciones en 75 ms; no es interpolación continua. Fuera de cobertura se usa la medición próxima. No se aplica HRTF ni ILD genérica adicional. La IA neuronal sigue pendiente.
+
+## 0.5: base integrada obligatoria
+El instalador incluye las 83.448 posiciones medidas, convertido a HRF1 sin submuestreo. CI descarga, verifica y cachea los datos, valida las respuestas y falla si faltan. Al iniciar se carga automáticamente; no requiere internet ni archivos separados en el PC del usuario. Para desarrollo local generar public/acoustics/KEMAR-NearField.hrf con tools/convert_hrtf.py y el SOFA oficial, y copiar docs/HRTF_LICENSE.md. El motor sigue siendo Web Audio con selección por dirección/distancia y crossfade, no interpolación continua. IA neuronal pendiente.

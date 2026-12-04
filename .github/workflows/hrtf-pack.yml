@@ -1,11 +1,6 @@
 name: KEMAR acoustic pack
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - tools/convert_hrtf.py
-      - .github/workflows/hrtf-pack.yml
 permissions:
   contents: read
 jobs:

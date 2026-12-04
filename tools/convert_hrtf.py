@@ -10,7 +10,7 @@ def attr(obj,key):
 def convert(src,out):
     with h5py.File(src,'r') as f:
         pos=f['SourcePosition']
-        if attr(pos,'Type').lower()!='spherical' or 'metre' not in attr(pos,'Units').lower() or 'degree' not in attr(pos,'Units').lower(): raise ValueError('Expected spherical degrees/metres')
+        if attr(pos,'Type').lower()!='spherical' or not any(u in attr(pos,'Units').lower() for u in ('metre','meter')) or 'degree' not in attr(pos,'Units').lower(): raise ValueError('Expected spherical degrees/metres')
         p=np.asarray(pos[:],dtype=float)
         ir=f['Data.IR'];rate=float(np.asarray(f['Data.SamplingRate'][:]).reshape(-1)[0])
         if p.ndim!=2 or p.shape[1]!=3 or ir.ndim!=3 or ir.shape[:2]!=(len(p),2) or not 16<=ir.shape[2]<=4000: raise ValueError('Unexpected SOFA shape')
@@ -25,25 +25,31 @@ def convert(src,out):
         delay=delay-min(0,float(delay.min()))
         if delay.max()>512: raise ValueError('Unexpected delay')
         a,e,d=p.T
-        keep=np.flatnonzero((abs(a/10-np.round(a/10))<.005)&(abs((e+25)/10-np.round((e+25)/10))<.005)&(abs(d*20-np.round(d*20))<.025))
-        if len(keep)<500 or len(keep)>20000: raise ValueError('Unexpected coverage '+str(len(keep)))
+        if not np.isfinite(p).all() or not (0.05<=d.min()<=d.max()<=10): raise ValueError('Invalid positions')
+        if len(p)!=83448: raise ValueError('Expected full KEMAR 83448 positions')
         taps=int(ir.shape[2]+np.ceil(delay.max())+2)
         if taps>4096: raise ValueError('IR too long')
-        data=np.asarray(ir[keep,:,:],dtype=np.float32)
-        if not np.isfinite(data).all(): raise ValueError('Invalid IR')
-        gain=min(1.,.8/max(1e-9,float(np.abs(data).sum(axis=2).max())))
-        meta=dict(rate=int(rate),taps=taps,count=len(keep),source='Yuqing Li (2023), KEMAR measured near-field HRTF',doi='10.5281/zenodo.7626148',license='CC BY 4.0',modified='Subsampled positions; fractional delay embedded; uniform gain',minRadius=float(d[keep].min()),maxRadius=float(d[keep].max()),globalGain=gain)
+        peak=0.
+        for start in range(0,len(p),512):
+            data=np.asarray(ir[start:start+512,:,:],dtype=np.float32)
+            if not np.isfinite(data).all(): raise ValueError('Invalid IR')
+            peak=max(peak,float(np.abs(data).sum(axis=2).max()))
+        gain=min(1.,.8/max(1e-9,peak))
+        meta=dict(rate=int(rate),taps=taps,count=len(p),source='Yuqing Li (2023), KEMAR measured near-field HRTF',doi='10.5281/zenodo.7626148',license='CC BY 4.0',modified='All positions; fractional delays embedded; uniform gain',minRadius=float(d.min()),maxRadius=float(d.max()),globalGain=gain)
         h=json.dumps(meta).encode()
+        h+=b' '*((-len(h))%4)
         with open(out,'wb') as g:
             g.write(b'HRF1'+struct.pack('<I',len(h))+h)
-            for j,k in enumerate(keep):
-                az,el,r=np.deg2rad(p[k,0]),np.deg2rad(p[k,1]),p[k,2]
-                xyz=[-r*np.cos(el)*np.sin(az),r*np.sin(el),-r*np.cos(el)*np.cos(az)]
-                g.write(np.asarray(xyz,dtype='<f4').tobytes())
-                for ear in range(2):
-                    v=np.zeros(taps,dtype=np.float32);dt=float(delay[k,ear]);n=int(dt);frac=dt-n;x=data[j,ear]*gain
-                    v[n:n+len(x)]+=x*(1-frac);v[n+1:n+1+len(x)]+=x*frac
-                    g.write(v.astype('<f4').tobytes())
+            for start in range(0,len(p),512):
+                data=np.asarray(ir[start:start+512,:,:],dtype=np.float32)
+                for j,k in enumerate(range(start,min(start+512,len(p)))):
+                    az,el,r=np.deg2rad(p[k,0]),np.deg2rad(p[k,1]),p[k,2]
+                    xyz=[-r*np.cos(el)*np.sin(az),r*np.sin(el),-r*np.cos(el)*np.cos(az)]
+                    g.write(np.asarray(xyz,dtype='<f4').tobytes())
+                    for ear in range(2):
+                        v=np.zeros(taps,dtype=np.float32);dt=float(delay[k,ear]);n=int(dt);frac=dt-n;x=data[j,ear]*gain
+                        v[n:n+len(x)]+=x*(1-frac);v[n+1:n+1+len(x)]+=x*frac
+                        g.write(v.astype('<f4').tobytes())
         print(json.dumps(meta,indent=2))
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('sofa');ap.add_argument('output');ap.add_argument('--verify-kemar',action='store_true');args=ap.parse_args()

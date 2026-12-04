@@ -13,6 +13,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        id: acoustic
+        with:
+          path: public/acoustics/KEMAR-NearField.hrf
+          key: kemar-full-7626148-${{ hashFiles('tools/convert_hrtf.py') }}
+      - name: Build required acoustic asset
+        if: steps.acoustic.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -m pip install numpy h5py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force public/acoustics | Out-Null
+          curl.exe --fail --location --retry 4 'https://zenodo.org/records/7626148/files/KEMAR_NFHRIRmea_1cm.sofa?download=1' -o kemar.sofa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/convert_hrtf.py kemar.sofa public/acoustics/KEMAR-NearField.hrf --verify-kemar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item kemar.sofa
+      - name: Verify and bundle full acoustic database
+        shell: pwsh
+        run: |
+          node tools/verify-pack.mjs public/acoustics/KEMAR-NearField.hrf
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item docs/HRTF_LICENSE.md public/acoustics/HRTF_LICENSE.md
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
