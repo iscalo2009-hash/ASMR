@@ -12,13 +12,13 @@ pub struct Session{ id:String,dir:PathBuf,rate:u32,frames:u64,seq:u64 }
 #[derive(Serialize)]
 pub struct RecordingInfo{id:String,path:String,rate:u32,frames:u64,seconds:f64,segments:u64}
 fn header(rate:u32,channels:u16,bytes:u32)->[u8;44]{
- let mut h=[0u8;44];h[0..4].copy_from_slice(b"RIFF");h[4..8].copy_from_slice(&(36+bytes).to_le_bytes());h[8..16].copy_from_slice(b"WAVEfmt ");h[16..20].copy_from_slice(&16u32.to_le_bytes());h[20..22].copy_from_slice(&1u16.to_le_bytes());h[22..24].copy_from_slice(&channels.to_le_bytes());h[24..28].copy_from_slice(&rate.to_le_bytes());let align=channels*3;h[28..32].copy_from_slice(&(rate*align as u32).to_le_bytes());h[32..34].copy_from_slice(&align.to_le_bytes());h[34..36].copy_from_slice(&24u16.to_le_bytes());h[36..40].copy_from_slice(b"data");h[40..44].copy_from_slice(&bytes.to_le_bytes());h
+ let mut h=[0u8;44];h[0..4].copy_from_slice(b"RIFF");h[4..8].copy_from_slice(&(36+bytes+(bytes%2)).to_le_bytes());h[8..16].copy_from_slice(b"WAVEfmt ");h[16..20].copy_from_slice(&16u32.to_le_bytes());h[20..22].copy_from_slice(&1u16.to_le_bytes());h[22..24].copy_from_slice(&channels.to_le_bytes());h[24..28].copy_from_slice(&rate.to_le_bytes());let align=channels*3;h[28..32].copy_from_slice(&(rate*align as u32).to_le_bytes());h[32..34].copy_from_slice(&align.to_le_bytes());h[34..36].copy_from_slice(&24u16.to_le_bytes());h[36..40].copy_from_slice(b"data");h[40..44].copy_from_slice(&bytes.to_le_bytes());h
 }
 fn append_wav(path:&Path,rate:u32,channels:u16,data:&[u8])->R<()>{
  let mut f=OpenOptions::new().create(true).read(true).write(true).open(path).map_err(err)?;
  let len=f.metadata().map_err(err)?.len();if len==0{f.write_all(&header(rate,channels,0)).map_err(err)?}else if len<44{return Err("WAV truncado".into())}
- let old=if len==0{0}else{len-44};let total=old+data.len() as u64;if total>u32::MAX as u64-36{return Err("Límite WAV".into())}
- f.seek(SeekFrom::End(0)).map_err(err)?;f.write_all(data).map_err(err)?;f.seek(SeekFrom::Start(0)).map_err(err)?;f.write_all(&header(rate,channels,total as u32)).map_err(err)?;f.sync_data().map_err(err)
+ let old=if len==0{0}else{let mut size=[0u8;4];f.seek(SeekFrom::Start(40)).map_err(err)?;f.read_exact(&mut size).map_err(err)?;let n=u32::from_le_bytes(size) as u64;if len!=44+n+n%2{return Err("WAV incompleto".into())}n};let total=old+data.len() as u64;if total>u32::MAX as u64-37{return Err("Límite WAV".into())}
+ f.seek(SeekFrom::Start(44+old)).map_err(err)?;f.write_all(data).map_err(err)?;if total%2!=0{f.write_all(&[0]).map_err(err)?}f.set_len(44+total+total%2).map_err(err)?;f.seek(SeekFrom::Start(0)).map_err(err)?;f.write_all(&header(rate,channels,total as u32)).map_err(err)?;f.sync_data().map_err(err)
 }
 fn base(app:&tauri::AppHandle)->R<PathBuf>{let p=app.path().app_data_dir().map_err(err)?.join("recordings");fs::create_dir_all(&p).map_err(err)?;Ok(p)}
 fn safe_id(id:&str)->bool{!id.is_empty()&&id.len()<=64&&id.bytes().all(|b|b.is_ascii_digit()||b==b'-')}
@@ -31,7 +31,7 @@ pub fn recording_start(app:tauri::AppHandle,state:State<Recorder>,rate:u32)->R<R
  let s=Session{id,dir,rate,frames:0,seq:0};let out=info(&s);*lock=Some(s);Ok(out)
 }
 #[tauri::command]
-pub fn recording_append(state:State<Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>)->R<u64>{
+pub async fn recording_append(state:State<Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>)->R<u64>{
  if pcm.len()>MAX_CHUNK*4/3+8||events.len()>10000{return Err("Bloque demasiado grande".into())}
  let bytes=STANDARD.decode(pcm).map_err(err)?;if bytes.len()%9!=0||bytes.len()>MAX_CHUNK{return Err("Bloque PCM inválido".into())}
  let mut lock=state.0.lock().map_err(err)?;let s=lock.as_mut().ok_or("No hay sesión")?;if s.id!=id||s.seq!=seq{return Err("Sesión o secuencia incorrecta".into())}
@@ -46,7 +46,7 @@ pub fn recording_append(state:State<Recorder>,id:String,seq:u64,pcm:String,event
  s.seq+=1;Ok(s.frames)
 }
 #[tauri::command]
-pub fn recording_finish(state:State<Recorder>,id:String)->R<RecordingInfo>{
+pub async fn recording_finish(state:State<Recorder>,id:String)->R<RecordingInfo>{
  let mut l=state.0.lock().map_err(err)?;let s=l.as_ref().ok_or("No hay sesión")?;if s.id!=id{return Err("Sesión incorrecta".into())}
  let result=info(s);fs::write(s.dir.join("session.json"),format!("{{\"rate\":{},\"frames\":{},\"segmentSeconds\":{},\"format\":\"PCM24\",\"state\":\"finished\"}}",s.rate,s.frames,SEG_SECONDS)).map_err(err)?;*l=None;Ok(result)
 }
@@ -62,15 +62,17 @@ pub fn recording_folder(app:tauri::AppHandle,id:String)->R<()>{
  #[allow(unreachable_code)] Ok(())
 }
 #[tauri::command]
-pub fn recording_trim(app:tauri::AppHandle,id:String,start:f64,end:f64,track:String)->R<String>{
+pub async fn recording_trim(app:tauri::AppHandle,id:String,start:f64,end:f64,track:String)->R<String>{
  if !safe_id(&id)||!start.is_finite()||!end.is_finite()||start<0.||end<=start||!["voz","binaural"].contains(&track.as_str()){return Err("Rango inválido".into())}
  let dir=base(&app)?.join(id);let meta:serde_json::Value=serde_json::from_slice(&fs::read(dir.join("session.json")).map_err(err)?).map_err(err)?;
  if meta["state"]!="finished"{return Err("Termina la sesión primero".into())}
  let rate=meta["rate"].as_u64().ok_or("Frecuencia ausente")?;if !(16000..=192000).contains(&rate){return Err("Frecuencia inválida".into())}let total=meta["frames"].as_u64().ok_or("Duración ausente")?;
  let a=(start*rate as f64).round() as u64;let b=((end*rate as f64).round() as u64).min(total);if b<=a{return Err("Selección vacía".into())}
- let ch=if track=="voz"{1u16}else{2u16};let align=ch as u64*3;let size=(b-a).checked_mul(align).ok_or("Rango demasiado grande")?;if size>u32::MAX as u64-36{return Err("Selección supera el límite WAV; elige un tramo menor".into())}
+ let ch=if track=="voz"{1u16}else{2u16};let align=ch as u64*3;let size=(b-a).checked_mul(align).ok_or("Rango demasiado grande")?;if size>u32::MAX as u64-37{return Err("Selección supera el límite WAV; elige un tramo menor".into())}
  let name=format!("recorte-{}-{}-{}.wav",track,a,b);let path=dir.join(&name);let temp=dir.join(format!("{}.partial",name));let mut out=File::create(&temp).map_err(err)?;out.write_all(&header(rate as u32,ch,size as u32)).map_err(err)?;
  let limit=rate*SEG_SECONDS;let mut frame=a;while frame<b{let seg=frame/limit;let count=(limit-frame%limit).min(b-frame);let mut src=File::open(dir.join(format!("{}-{:04}.wav",track,seg+1))).map_err(err)?;src.seek(SeekFrom::Start(44+(frame%limit)*align)).map_err(err)?;let copied=std::io::copy(&mut src.take(count*align),&mut out).map_err(err)?;if copied!=count*align{return Err("Archivo incompleto".into())}frame+=count}
- out.sync_all().map_err(err)?;drop(out);if path.exists(){fs::remove_file(&path).map_err(err)?}fs::rename(temp,&path).map_err(err)?;Ok(path.to_string_lossy().into_owned())
+ if size%2!=0{out.write_all(&[0]).map_err(err)?}out.sync_all().map_err(err)?;drop(out);if path.exists(){fs::remove_file(&path).map_err(err)?}fs::rename(temp,&path).map_err(err)?;Ok(path.to_string_lossy().into_owned())
 }
 #[cfg(test)] mod tests{use super::*;#[test]fn wav_header(){let h=header(48000,2,600);assert_eq!(&h[..4],b"RIFF");assert_eq!(&h[36..40],b"data");assert_eq!(u32::from_le_bytes(h[4..8].try_into().unwrap()),636);assert_eq!(u32::from_le_bytes(h[28..32].try_into().unwrap()),288000);assert_eq!(u16::from_le_bytes(h[34..36].try_into().unwrap()),24)}#[test]fn safe_paths(){assert!(safe_id("123-0"));assert!(!safe_id("../x"));assert!(!safe_id(""))}}
+
+#[cfg(test)] #[test] fn odd_pcm_padding(){let dir=std::env::temp_dir().join(format!("asmr-pad-{}",std::process::id()));let _=fs::remove_file(&dir);append_wav(&dir,48000,1,&[1,2,3]).unwrap();let x=fs::read(&dir).unwrap();assert_eq!(x.len(),48);assert_eq!(&x[44..],[1,2,3,0]);append_wav(&dir,48000,1,&[4,5,6]).unwrap();let x=fs::read(&dir).unwrap();assert_eq!(x.len(),50);assert_eq!(&x[44..],[1,2,3,4,5,6]);let _=fs::remove_file(dir);}
