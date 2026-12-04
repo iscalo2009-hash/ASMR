@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+src-tauri/icons/
+.env
+.env.*
+*.wav
+*.flac
+*.opus
+*.webm
+*.mp3
+*.ogg
+*.asmrproject
+recordings/

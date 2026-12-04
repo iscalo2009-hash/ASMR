@@ -1,0 +1,13 @@
+# Alcance acordado
+- Windows PC, aplicación independiente. Sin webcam ni Android.
+- Presets de voz con nombres acústicos concretos y creación/edición por el usuario. Sin categorías ni presets predeterminados de cepillado o tapping.
+- Micrófono convencional, escena 3D manipulable con ratón, fuentes independientes.
+- Motor Rust/WASAPI, captura RAW donde sea compatible, almacenamiento continuo sin agotar memoria, monitorización, calibración.
+- HRTF de campo cercano medidas con licencia verificada; interpolación y corrección de distancia, ITD/ILD sin duplicar las claves incluidas en HRTF, proximidad fuera de mediciones identificada como aproximación.
+- Movimiento orgánico, permanencias, orientación, trayectorias dibujadas y director basado en eventos; control manual prioritario.
+- Noise Intelligence: estimar ruido persistente, probar DeepFilterNet/RNNoise, preservar susurros, separar residual de la fuente espacial y evitar bombeo. Escuchar residual y original. No se puede separar todo perfectamente desde mono.
+- Biblioteca: ambientes, agua, tela, papel, aire, naturaleza, lluvia, texturas, sonidos propios. Freesound opcional con autorización, licencia y atribución. Paquetes locales curados (objetivo 300-500, no incluidos en 0.1).
+- Editor no destructivo, automatizaciones por muestra, grabación por capas, recuperación y guardado de proyectos, guion, teleprompter, presets temporales y por eventos.
+- Exportar WAV 24 bits/FLAC/Opus; A/B igualado, pruebas de horas, latencia, clicks y estabilidad de ruido. No prometer cosquillas.
+## Estado inicial 0.1
+Web Audio provisional, escenario, micrófono, grabación de mezcla y voz en formato del dispositivo, movimientos JSON, importación local y presets. No hay motor nativo ni separación neuronal aún; no hay editor completo, exportación lossless ni biblioteca remota. La grabación acumula chunks en RAM: no usar para sesiones largas hasta completar almacenamiento nativo.

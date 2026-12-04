@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Local studio",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}
