@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {qualityTargets} from '../public/quality-dsp.mjs';
+test('no boost in silence or noisy bins',()=>{assert.deepEqual(qualityTargets([0,0,0,0],[0,0,0,0],1,1,1),[0,0,0]);assert.deepEqual(qualityTargets([1,1,1,10],[1,1,1,10],1,0,1),[0,0,0])});
+test('bounded clarity and deesser',()=>{for(const b of [[1,2,2,.3],[1,1,1,100],[100,1,1,.1]]){const q=qualityTargets(b,[.001,.001,.001,.001],1,.8,1);assert.ok(q[0]>=-1.5&&q[0]<=0&&q[1]>=0&&q[1]<=2&&q[2]>=-3&&q[2]<=0)}assert.ok(qualityTargets([1,2,2,.3],[.001,.001,.001,.001],1,.8,1)[1]>0)});

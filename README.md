@@ -1,4 +1,4 @@
-# ASMR Creator · 0.6.0
+# ASMR Creator · 0.7.0
 Estudio local de grabación espacial para Windows. Sin webcam, servicios obligatorios ni clonación de voz.
 
 ## Prototipo
@@ -30,3 +30,6 @@ El instalador incluye las 83.448 posiciones medidas, convertido a HRF1 sin submu
 
 ## 0.6: RNNoise local
 Neural guidance of calibrated spectral mask via local WASM RNNoise analysis sidechain; no direct mixing of unaligned model output. Original, residual and binaural monitor selection. Fixed HRF1 magic to match converter. See docs/NEURAL.md. Model loading and Windows runtime need validation.
+
+## 0.7
+Adaptive vocal EQ guided by calibrated spectral evidence and RNNoise factor; 108 built-in procedural sound variants with search, categories, favorites, scene insertion and eight keyboard soundboard slots. Real recordings still require import. See docs/QUALITY_AND_LIBRARY.md.

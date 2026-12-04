@@ -26,3 +26,6 @@ Base KEMAR completa obligatoria en el instalador, carga automática, acceso a re
 
 ## 0.6
 Corrected binary header mismatch that blocked full KEMAR build. RNNoise local integrated as sidechain for conservative spectral noise guidance, not a direct full neural separator. Added independent original/residual/binaural monitoring. Remaining: perceptual testing and real neural validation, full library, editor, continuous disk capture and lossless export.
+
+## 0.7
+Quality correction on clean vocal path (bounded adaptive EQ informed by neural noise guidance); 108 procedural sound variants with gallery, search, favorites, simultaneous playback and eight soundboard slots. Real recorded sample packs, Freesound API, disk recording and editor still pending. No extra neural restoration model yet.

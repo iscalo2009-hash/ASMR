@@ -7,13 +7,14 @@ export function fft(re,im,inverse=false){
 
 export class SpectralNoise{
  constructor(rate=48000,n=1024){
-  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;this.neuralFactor=1;
+  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;this.neuralFactor=1;this.bands=[0,0,0,0];this.noiseBands=[0,0,0,0];
  }
  calibrate(seconds=3){this.cal=Math.max(1,Math.ceil(seconds*this.rate/this.h));this.count=0;this.ready=false;this.finished=false;this.noise.fill(0);this.gains.fill(1)}
  frame(){
   const n=this.n,t=this.t;for(let j=0;j<n;j++){this.r[j]=this.in[(t-n+j)%n]*this.win[j];this.i[j]=0}fft(this.r,this.i);
   const learning=this.cal>0;
   if(learning){this.count++;for(let k=0;k<=n/2;k++){const p=this.r[k]**2+this.i[k]**2;this.noise[k]+=(p-this.noise[k])/this.count}if(--this.cal===0){this.ready=true;this.finished=true}}
+  this.bands.fill(0);this.noiseBands.fill(0);
   for(let k=0;k<=n/2;k++){
    const p=this.r[k]**2+this.i[k]**2,noise=this.noise[k],ratio=p/Math.max(noise,1e-12);
    let target=1;
@@ -26,6 +27,7 @@ export class SpectralNoise{
     target=1-(1-floor)*probability;
    }
    const old=this.gains[k],g=old+(target-old)*(target>old?.55:.12);this.gains[k]=g;
+   const hz=k*this.rate/n,band=hz<400?0:hz<1800?1:hz<5000?2:hz<12000?3:-1;if(band>=0){this.bands[band]+=p*g*g;this.noiseBands[band]+=noise*g*g}
    this.r[k]*=g;this.i[k]*=g;if(k>0&&k<n/2){this.r[n-k]*=g;this.i[n-k]*=g}
   }
   fft(this.r,this.i,true);
