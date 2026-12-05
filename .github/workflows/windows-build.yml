@@ -150,23 +150,23 @@ jobs:
           if (!$setup) { throw 'Installer missing' }
           $out = 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item $setup.FullName "$out/ASMR-Creator-1.0.3-Windows-x64-Setup.exe"
-          $hash = (Get-FileHash "$out/ASMR-Creator-1.0.3-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
-          "$hash  ASMR-Creator-1.0.3-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
+          Copy-Item $setup.FullName "$out/ASMR-Creator-1.1.0-Windows-x64-Setup.exe"
+          $hash = (Get-FileHash "$out/ASMR-Creator-1.1.0-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
+          "$hash  ASMR-Creator-1.1.0-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
           $count = 0
           if (Test-Path dist/sounds/recorded/manifest.json) { $count = @(Get-Content dist/sounds/recorded/manifest.json -Raw | ConvertFrom-Json).Count }
           $gpu = Test-Path dist/models/gpu/denoiser_model.onnx
           $rain = @(Get-Content dist/sounds/rain/manifest.json -Raw | ConvertFrom-Json).Count
           $notes = "Real rain recordings: $rain. Windows release candidate. Real recorded clips bundled: $count. Neural GPU model bundled: $gpu (physical GPU validation pending). CPU model and KEMAR required. Unsigned installer; validate audio and long recordings on target hardware."
-          $tag = "v1.0.3-rc.${{ github.run_number }}"
-          gh release create $tag "$out/ASMR-Creator-1.0.3-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.0.3 RC ${{ github.run_number }}" --notes $notes --prerelease
+          $tag = "v1.1.0-rc.${{ github.run_number }}"
+          gh release create $tag "$out/ASMR-Creator-1.1.0-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.1.0 RC ${{ github.run_number }}" --notes $notes --prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
 
           $sig = "$($setup.FullName).sig"
           if (Test-Path $sig) {
             $signature = (Get-Content $sig -Raw).Trim()
-            $asset = "ASMR-Creator-1.0.3-Windows-x64-Setup.exe"
-            $manifest = @{version='1.0.3';notes='Creator 1.0.3';pub_date=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');platforms=@{'windows-x86_64'=@{signature=$signature;url="https://github.com/${{ github.repository }}/releases/download/$tag/$asset"}}}
+            $asset = "ASMR-Creator-1.1.0-Windows-x64-Setup.exe"
+            $manifest = @{version='1.1.0';notes='Creator 1.1.0';pub_date=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');platforms=@{'windows-x86_64'=@{signature=$signature;url="https://github.com/${{ github.repository }}/releases/download/$tag/$asset"}}}
             ConvertTo-Json -InputObject $manifest -Depth 8 | Set-Content -Encoding utf8 "$out/latest.json"
             Copy-Item $sig "$out/$asset.sig"
             gh release upload $tag "$out/$asset.sig" "$out/latest.json"
