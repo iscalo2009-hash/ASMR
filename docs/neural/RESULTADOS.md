@@ -53,3 +53,6 @@ DF3 oficial en Worker independiente, 6 dB natural y 12 dB experimental, procesam
 
 ## Reespacialización offline de voz
 Exportación opcional estéreo PCM24 desde DF3 y HRTF medidas, con interpolación temporal de posiciones/volumen registrados, convolución continua y transición de 75 ms. Se exporta únicamente la voz; no recupera fuentes importadas, ambiente residual, EQ dinámica ni movimientos no registrados. No es una reconstrucción exacta de la mezcla. Sin GPU obligatoria. Se mantiene el límite de 6 dB predeterminado; el modo 12 dB es experimental.
+
+## Dereverberación offline avanzada
+Implementación propia de predicción lineal compleja ponderada recursiva (WPE mono), STFT 1024/512, cinco taps, retardo de cuatro tramas, olvido .995, regularización, reinicio de filtros inestables y sustracción limitada. Desactivada por defecto; control independiente para A/B. Inspiración técnica: https://nara-wpe.readthedocs.io/en/latest/ . No es el paquete Python NARA-WPE ni un modelo neuronal. No presupone separar perfectamente eco de susurros. Pruebas de duración, bypass, finitud y continuidad; validación perceptiva pendiente.
