@@ -12,3 +12,6 @@ export class DiskRecorder{
 }
 export const openRecording=(id:string)=>invoke('recording_folder',{id});
 export const trimRecording=(id:string,start:number,end:number,track:string)=>invoke<string>('recording_trim',{id,start,end,track});
+
+export type MasterInfo={path:string;gain_db:number;peak_db:number;rms_db:number;segments:number};
+export const masterRecording=(id:string,profile:string)=>invoke<MasterInfo>('recording_master',{id,profile});
