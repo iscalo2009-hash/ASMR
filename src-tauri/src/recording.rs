@@ -76,3 +76,39 @@ pub async fn recording_trim(app:tauri::AppHandle,id:String,start:f64,end:f64,tra
 #[cfg(test)] mod tests{use super::*;#[test]fn wav_header(){let h=header(48000,2,600);assert_eq!(&h[..4],b"RIFF");assert_eq!(&h[36..40],b"data");assert_eq!(u32::from_le_bytes(h[4..8].try_into().unwrap()),636);assert_eq!(u32::from_le_bytes(h[28..32].try_into().unwrap()),288000);assert_eq!(u16::from_le_bytes(h[34..36].try_into().unwrap()),24)}#[test]fn safe_paths(){assert!(safe_id("123-0"));assert!(!safe_id("../x"));assert!(!safe_id(""))}}
 
 #[cfg(test)] #[test] fn odd_pcm_padding(){let dir=std::env::temp_dir().join(format!("asmr-pad-{}",std::process::id()));let _=fs::remove_file(&dir);append_wav(&dir,48000,1,&[1,2,3]).unwrap();let x=fs::read(&dir).unwrap();assert_eq!(x.len(),48);assert_eq!(&x[44..],[1,2,3,0]);append_wav(&dir,48000,1,&[4,5,6]).unwrap();let x=fs::read(&dir).unwrap();assert_eq!(x.len(),50);assert_eq!(&x[44..],[1,2,3,4,5,6]);let _=fs::remove_file(dir);}
+
+fn read24(b:&[u8])->f64 { let n=((b[0] as i32)|((b[1] as i32)<<8)|((b[2] as i32)<<16))<<8>>8; n as f64/8388608.0 }
+fn write24(v:f64,b:&mut [u8]){let n=(v.clamp(-1.,1.-1./8388608.)*8388608.).round() as i32;let x=n.to_le_bytes();b.copy_from_slice(&x[..3]);}
+fn master_gain(peak:f64,rms:f64,target_db:f64)->f64 {
+ if peak<=1e-9 || rms<=1e-9 {return 1.;}
+ let desired=10f64.powf(target_db/20.)/rms;
+ desired.min(10f64.powf(3./20.)).min(10f64.powf(-2./20.)/peak)
+}
+fn verified_stereo(path:&Path,rate:u32,frames:u64)->R<File>{
+ let mut src=File::open(path).map_err(err)?;let mut h=[0u8;44];src.read_exact(&mut h).map_err(err)?;
+ let bytes=frames.checked_mul(6).ok_or("Tamaño inválido")?;
+ if bytes>u32::MAX as u64-37||h!=header(rate,2,bytes as u32)||src.metadata().map_err(err)?.len()!=44+bytes{return Err("Segmento WAV inválido".into())}Ok(src)
+}
+#[derive(Serialize)]
+pub struct MasterInfo{path:String,gain_db:f64,peak_db:f64,rms_db:f64,segments:u64}
+#[tauri::command]
+pub async fn recording_master(app:tauri::AppHandle,id:String,profile:String)->R<MasterInfo>{
+ if !safe_id(&id)||!["natural","soft","close"].contains(&profile.as_str()){return Err("Perfil inválido".into())}
+ let dir=base(&app)?.join(id);let meta:serde_json::Value=serde_json::from_slice(&fs::read(dir.join("session.json")).map_err(err)?).map_err(err)?;
+ if meta["state"]!="finished"{return Err("Termina la sesión primero".into())}
+ let rate=meta["rate"].as_u64().ok_or("Frecuencia ausente")?;if !(16000..=192000).contains(&rate){return Err("Frecuencia inválida".into())}
+ let frames=meta["frames"].as_u64().ok_or("Duración ausente")?;if frames==0{return Err("Sesión vacía".into())}
+ let limit=rate*SEG_SECONDS;let segments=(frames-1)/limit+1;
+ let mut buf=vec![0u8;6*16384];let mut peak=0f64;let mut energy=0f64;let mut count=0u64;
+ for seg in 0..segments{let n=(frames-seg*limit).min(limit);let mut src=verified_stereo(&dir.join(format!("binaural-{:04}.wav",seg+1)),rate as u32,n)?;let mut left=n*6;
+ while left>0{let len=left.min(buf.len() as u64) as usize;src.read_exact(&mut buf[..len]).map_err(err)?;for b in buf[..len].chunks_exact(3){let x=read24(b);peak=peak.max(x.abs());energy+=x*x;count+=1}left-=len as u64;}}
+ let rms=(energy/count as f64).sqrt();let target=match profile.as_str(){"soft"=>-26.,"close"=>-22.,_=>-24.};let gain=master_gain(peak,rms,target);
+ let stamp=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_millis();let out=dir.join(format!("master-{}-{}",profile,stamp));fs::create_dir(&out).map_err(err)?;
+ let result=(||->R<MasterInfo>{
+ for seg in 0..segments{let n=(frames-seg*limit).min(limit);let mut src=verified_stereo(&dir.join(format!("binaural-{:04}.wav",seg+1)),rate as u32,n)?;let mut dst=OpenOptions::new().write(true).create_new(true).open(out.join(format!("master-{:04}.wav",seg+1))).map_err(err)?;dst.write_all(&header(rate as u32,2,(n*6) as u32)).map_err(err)?;let mut left=n*6;
+ while left>0{let len=left.min(buf.len() as u64) as usize;src.read_exact(&mut buf[..len]).map_err(err)?;for b in buf[..len].chunks_exact_mut(3){let x=read24(b)*gain;write24(x,b)}dst.write_all(&buf[..len]).map_err(err)?;left-=len as u64;}dst.sync_all().map_err(err)?;}
+ let db=|x:f64|20.*x.max(1e-12).log10();let result=MasterInfo{path:out.to_string_lossy().into_owned(),gain_db:db(gain),peak_db:db(peak*gain),rms_db:db(rms*gain),segments};
+ fs::write(out.join("master.json"),serde_json::to_vec_pretty(&result).map_err(err)?).map_err(err)?;Ok(result)
+ })();if result.is_err(){let _=fs::remove_dir_all(&out);}result
+}
+#[cfg(test)] #[test] fn mastering_keeps_stereo_ratio_and_peak(){let gain=master_gain(0.95,0.1,-22.);assert!(0.95*gain<=10f64.powf(-2./20.)+1e-12);let mut l=[0;3];let mut r=[0;3];write24(0.4*gain,&mut l);write24(-0.2*gain,&mut r);assert!((read24(&l)+2.*read24(&r)).abs()<4./8388608.);assert_eq!(master_gain(0.,0.,-24.),1.);assert!(master_gain(0.01,0.001,-22.)<=10f64.powf(3./20.));}
