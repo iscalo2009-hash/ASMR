@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: [main, feature/asmr-neural-restoration]
+    branches: [main, feature/asmr-neural-restoration, feature/asmr-hybrid-acoustics]
   workflow_dispatch:
 permissions:
   contents: read
