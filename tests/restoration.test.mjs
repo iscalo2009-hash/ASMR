@@ -7,7 +7,7 @@ import { DeepFilter } from '@lofcz/deepfilternet-web';
 test('bundled CPU model preserves the measured three-frame alignment',async()=>{
   const wasmUrl = fs.readFileSync(new URL(import.meta.resolve('@lofcz/deepfilternet-web/df_bg.wasm')));
   const model = fs.readFileSync(new URL('../public/models/restoration.tar.gz',import.meta.url));
-  const df = await DeepFilter.create({wasmUrl,model,attenuationLimit:12});
+  const df = await DeepFilter.create({wasmUrl,model,attenuationLimit:6});
   try {
     assert.equal(df.frameLength,480);
     const input=new Float32Array(480*100), output=new Float32Array(input.length);
@@ -54,3 +54,5 @@ test('aligned voice and stationary residual reconstruct the delayed input across
   }
   assert.ok(removed>10);
 });
+
+// The 6 dB runtime still has to satisfy the measured alignment test above.
