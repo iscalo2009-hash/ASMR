@@ -13,3 +13,5 @@ export function buildTexture(clips,rate,seconds=45,seed=9837,kind='texture'){
  let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));const gain=Math.min(1,.42/Math.max(.001,peak));const edge=Math.round(rate*.025);for(let i=0;i<n;i++)out[i]*=gain*Math.min(1,i/edge,(n-1-i)/edge);return out;
 }
 export function textureGroups(items){const m=new Map();for(const item of items){const name=item.name.split(' · ')[0];const key=item.category+'|'+name;const g=m.get(key)??{id:'texture-'+item.id,name:name+' · continuo',category:item.category,duration:45,loop:true,origin:'Secuencia de grabaciones reales CC0',members:[]};g.members.push(item);m.set(key,g)}return Array.from(m.values()).filter(g=>g.members.length>=1);}
+
+export function seamlessLoop(input,rate){const f=Math.min(Math.round(rate*1.5),Math.floor(input.length/4));if(f<2)return Float32Array.from(input);const out=input.slice(f);for(let i=0;i<f;i++){const t=i/(f-1),w=.5-.5*Math.cos(Math.PI*t);out[out.length-f+i]=input[input.length-f+i]*(1-w)+input[i]*w;}return out;}
