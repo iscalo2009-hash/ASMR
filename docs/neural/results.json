@@ -1,0 +1,31 @@
+{
+  "selected": "base",
+  "gpu": "NVIDIA GeForce RTX 3080",
+  "torch": "2.7.1+cu128",
+  "steps": 600,
+  "training_seconds": 67.07800000000009,
+  "peak_vram_mib": 41.263671875,
+  "trainable": 194,
+  "parameters": 2135484,
+  "baseline": {
+    "identity": 9.755726521672345,
+    "noise": 8.211883643367221,
+    "room": 6.525927003504441
+  },
+  "candidate": {
+    "identity": 9.150101507847719,
+    "noise": 6.979065398623695,
+    "room": 5.660034198700964
+  },
+  "test_baseline": {
+    "identity": 10.867490157698246,
+    "noise": 8.238315791741577,
+    "room": 7.167488079944531
+  },
+  "test_candidate": {
+    "identity": 10.502829482142193,
+    "noise": 6.667272899406163,
+    "room": 5.688761013896947
+  },
+  "checkpoint_sha256": "acf62019e08bcc15beb383f4add46a480655713740e2f7c5f6831788257f8337"
+}

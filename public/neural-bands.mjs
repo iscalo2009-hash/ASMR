@@ -18,5 +18,5 @@ export function spectralGain(ratio,strength,protect,guide,activity,hz){
  const tex=hz>=900&&hz<=16000?protect:protect*.25;
  const floor=Math.max(.22,1-clip(strength)*(.82-.38*clip(tex))*Math.max(1,Math.min(1.85,guide))*(1-.65*clip(activity)));
  const probability=clip((5-ratio)/4);
- return 1-(1-floor)*probability;
+ return floor+(1-floor)*(1-probability);
 }

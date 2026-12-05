@@ -1,0 +1,338 @@
+[
+  {
+    "file": "040-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 35.75180002209098,
+    "envelope_db": 11.892525382826687
+  },
+  {
+    "file": "040-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 10.307850544053519,
+    "envelope_db": 10.965024918443397
+  },
+  {
+    "file": "040-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 5.571875027500645,
+    "envelope_db": 8.626513574499814
+  },
+  {
+    "file": "041-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 5.124099177730144,
+    "envelope_db": 11.049747776744354
+  },
+  {
+    "file": "041-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 8.813704913418768,
+    "envelope_db": 10.144620344935708
+  },
+  {
+    "file": "041-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 5.183585362027468,
+    "envelope_db": 6.249853655356426
+  },
+  {
+    "file": "042-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 35.002220476173264,
+    "envelope_db": 11.875496502740628
+  },
+  {
+    "file": "042-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 8.84043030187599,
+    "envelope_db": 8.815325871058501
+  },
+  {
+    "file": "042-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 3.934126703726105,
+    "envelope_db": 3.8603303730829945
+  },
+  {
+    "file": "043-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 3.4516865885593284,
+    "envelope_db": 10.898282026255773
+  },
+  {
+    "file": "043-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.549657923005368,
+    "envelope_db": 6.787328100470636
+  },
+  {
+    "file": "043-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 5.68133606229439,
+    "envelope_db": 9.719538342357083
+  },
+  {
+    "file": "046-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 11.415191851841769,
+    "envelope_db": 11.35982980692322
+  },
+  {
+    "file": "046-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.90033780149738,
+    "envelope_db": 9.163116934388377
+  },
+  {
+    "file": "046-slack-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 7.796334307009907,
+    "envelope_db": 9.330395341741106
+  },
+  {
+    "file": "055-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 8.146161037693423,
+    "envelope_db": 10.884769426202615
+  },
+  {
+    "file": "055-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.9344766006037535,
+    "envelope_db": 9.007064383979943
+  },
+  {
+    "file": "055-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 8.245453579202133,
+    "envelope_db": 10.114103137671645
+  },
+  {
+    "file": "058-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 28.86503828598869,
+    "envelope_db": 11.716030769775118
+  },
+  {
+    "file": "058-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.164617684566582,
+    "envelope_db": 8.066969977927227
+  },
+  {
+    "file": "058-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 2.951634232344974,
+    "envelope_db": 7.9274807487495025
+  },
+  {
+    "file": "063-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 18.873322283493383,
+    "envelope_db": 11.612341143746162
+  },
+  {
+    "file": "063-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.221311739048408,
+    "envelope_db": 9.036423916448907
+  },
+  {
+    "file": "063-google-docs-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 6.88397540444181,
+    "envelope_db": 9.639385410172311
+  },
+  {
+    "file": "070-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 10.354553147111389,
+    "envelope_db": 7.695781430609674
+  },
+  {
+    "file": "070-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 18.61855189385575,
+    "envelope_db": 2.3643729816387653
+  },
+  {
+    "file": "070-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 10.016792870961119,
+    "envelope_db": 11.522679581685571
+  },
+  {
+    "file": "071-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 4.863304236487796,
+    "envelope_db": 9.424205406977071
+  },
+  {
+    "file": "071-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 3.2022104075983826,
+    "envelope_db": 9.379771040330375
+  },
+  {
+    "file": "071-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 11.331424072440551,
+    "envelope_db": 9.707180209213842
+  },
+  {
+    "file": "072-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 4.60779998779471,
+    "envelope_db": 9.26203562131614
+  },
+  {
+    "file": "072-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 9.923183333188096,
+    "envelope_db": 11.041322979847328
+  },
+  {
+    "file": "072-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 5.769202128341614,
+    "envelope_db": 7.940935200925317
+  },
+  {
+    "file": "073-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 3.424351087203559,
+    "envelope_db": 10.769513024469552
+  },
+  {
+    "file": "073-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 6.452715021386438,
+    "envelope_db": 4.226953832014885
+  },
+  {
+    "file": "073-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 8.225987886627891,
+    "envelope_db": 7.670609318314852
+  },
+  {
+    "file": "075-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 18.330546238909772,
+    "envelope_db": 11.592971753095364
+  },
+  {
+    "file": "075-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 4.379203337895865,
+    "envelope_db": 4.676341715237441
+  },
+  {
+    "file": "075-notion-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 10.23153226205542,
+    "envelope_db": 10.189871420042923
+  },
+  {
+    "file": "108-claude-code-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 33.01104904115425,
+    "envelope_db": 11.814367775803259
+  },
+  {
+    "file": "108-claude-code-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 10.942158549327385,
+    "envelope_db": 10.201211057317119
+  },
+  {
+    "file": "108-claude-code-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 10.039675424152335,
+    "envelope_db": 10.783064432558195
+  },
+  {
+    "file": "115-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 14.765126825908297,
+    "envelope_db": 11.822701326870627
+  },
+  {
+    "file": "115-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 8.792133000540046,
+    "envelope_db": 9.959002464804389
+  },
+  {
+    "file": "115-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 2.8573243565444932,
+    "envelope_db": 7.336314331745831
+  },
+  {
+    "file": "118-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "identity",
+    "sisdr": 7.666182836676124,
+    "envelope_db": 10.209243348815683
+  },
+  {
+    "file": "118-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "noise",
+    "sisdr": 18.77050961600351,
+    "envelope_db": 11.637537970586719
+  },
+  {
+    "file": "118-cursor-whisper.wav",
+    "role": "intentional_whisper",
+    "kind": "room",
+    "sisdr": 9.95954959944163,
+    "envelope_db": 10.658336585443003
+  }
+]

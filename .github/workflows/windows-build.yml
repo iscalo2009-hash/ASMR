@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: [main]
+    branches: [main, feature/asmr-neural-restoration]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,12 +43,14 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm install
+      - run: npm ci
       - run: npm test
       - run: npm run build
       - name: Verify bundled acoustic asset and neural WASM
         shell: pwsh
         run: |
+          if ((Get-FileHash dist/models/restoration.tar.gz).Hash -ne 'C94D91F70911001C946E0FABB4AA9ADC37045F45A03B56008CB0C8244CB63616') { throw 'Invalid DeepFilterNet3 weights' }
+          if (!(Get-ChildItem dist/assets/df_bg-*.wasm)) { throw 'Missing DeepFilterNet3 CPU runtime' }
           if (!(Test-Path dist/acoustics/KEMAR-NearField.hrf)) { throw 'Missing bundled KEMAR' }
           if (!(Get-ChildItem dist -Recurse -Filter '*.wasm')) { throw 'Missing neural WASM' }
       - run: npm run tauri icon app-icon.svg

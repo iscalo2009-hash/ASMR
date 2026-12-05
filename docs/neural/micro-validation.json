@@ -1,0 +1,359 @@
+[
+  {
+    "file": "9664.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 7.169582141717029,
+    "envelope_db": 9.596876982399023
+  },
+  {
+    "file": "9664.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 12.883070053603396,
+    "envelope_db": 10.655332383759223
+  },
+  {
+    "file": "9664.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 4.2763451641604995,
+    "envelope_db": 7.202473517425197
+  },
+  {
+    "file": "183929.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 4.31412116974031,
+    "envelope_db": 9.862686872106178
+  },
+  {
+    "file": "183929.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 4.141466992307294,
+    "envelope_db": 9.111593785097533
+  },
+  {
+    "file": "183929.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 8.488378200736147,
+    "envelope_db": 9.075155163274422
+  },
+  {
+    "file": "255880.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 3.7694997037050997,
+    "envelope_db": 7.2992322408471955
+  },
+  {
+    "file": "255880.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 6.908460798047988,
+    "envelope_db": 8.557484590628563
+  },
+  {
+    "file": "255880.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 3.3655268511530254,
+    "envelope_db": 7.96629417297729
+  },
+  {
+    "file": "9662.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 5.765888923917065,
+    "envelope_db": 8.869891210523301
+  },
+  {
+    "file": "9662.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 7.844844399327187,
+    "envelope_db": 7.867987819274373
+  },
+  {
+    "file": "9662.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 7.346346769647639,
+    "envelope_db": 8.700702260691592
+  },
+  {
+    "file": "255879.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 7.002933695646346,
+    "envelope_db": 6.3561172044602845
+  },
+  {
+    "file": "255879.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 8.383605580210808,
+    "envelope_db": 3.9084403299034536
+  },
+  {
+    "file": "255879.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 5.752697628623774,
+    "envelope_db": 4.877520834212306
+  },
+  {
+    "file": "9663.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 8.131385984135889,
+    "envelope_db": 5.8927930849205605
+  },
+  {
+    "file": "9663.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 3.2150471496085093,
+    "envelope_db": 6.425681919472249
+  },
+  {
+    "file": "9663.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 8.68957120257545,
+    "envelope_db": 7.873631746737659
+  },
+  {
+    "file": "255876.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 15.024236032937159,
+    "envelope_db": 9.14596222542318
+  },
+  {
+    "file": "255876.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 5.9907955219299165,
+    "envelope_db": 5.462902623599302
+  },
+  {
+    "file": "255876.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 2.9818678094525497,
+    "envelope_db": 5.96308903596066
+  },
+  {
+    "file": "255877.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 5.606310982315387,
+    "envelope_db": 8.511674910915273
+  },
+  {
+    "file": "255877.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 2.4706364316643126,
+    "envelope_db": 5.204650974911706
+  },
+  {
+    "file": "255877.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 1.9721034326017863,
+    "envelope_db": 4.063470062890689
+  },
+  {
+    "file": "255875.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 13.499028339807431,
+    "envelope_db": 8.867761905740196
+  },
+  {
+    "file": "255875.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 10.654853313194643,
+    "envelope_db": 2.3136822099165357
+  },
+  {
+    "file": "255875.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 8.00248860303429,
+    "envelope_db": 6.633777606980218
+  },
+  {
+    "file": "19199.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 17.41359309220563,
+    "envelope_db": 11.0709746035172
+  },
+  {
+    "file": "19199.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 5.161646737938902,
+    "envelope_db": 7.929308706457589
+  },
+  {
+    "file": "19199.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 6.639710348754675,
+    "envelope_db": 8.382798407784735
+  },
+  {
+    "file": "12713.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 26.11825346770829,
+    "envelope_db": 11.894766475304545
+  },
+  {
+    "file": "12713.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 8.334135312505529,
+    "envelope_db": 9.757223132500037
+  },
+  {
+    "file": "12713.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 7.296135344719746,
+    "envelope_db": 10.920121685418875
+  },
+  {
+    "file": "9665.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 7.239488055937878,
+    "envelope_db": 9.981531286343586
+  },
+  {
+    "file": "9665.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 2.76848615497138,
+    "envelope_db": 7.885116372302233
+  },
+  {
+    "file": "9665.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 1.9353770343214292,
+    "envelope_db": 6.2013015270509255
+  },
+  {
+    "file": "12712.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 30.52116512900731,
+    "envelope_db": 11.908262393330599
+  },
+  {
+    "file": "12712.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 8.360053745189255,
+    "envelope_db": 11.066319421191125
+  },
+  {
+    "file": "12712.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 7.649679151530134,
+    "envelope_db": 11.136075618452876
+  },
+  {
+    "file": "255878.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 4.238218619872663,
+    "envelope_db": 8.946761103817455
+  },
+  {
+    "file": "255878.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 5.4923256040674975,
+    "envelope_db": 8.078761579690239
+  },
+  {
+    "file": "255878.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 4.0561995983122525,
+    "envelope_db": 6.301323305786225
+  },
+  {
+    "file": "183934.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 11.007126447270153,
+    "envelope_db": 11.193041738292118
+  },
+  {
+    "file": "183934.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 14.82993171157785,
+    "envelope_db": 11.605961484873102
+  },
+  {
+    "file": "183934.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 3.077406770887601,
+    "envelope_db": 9.761545319955975
+  },
+  {
+    "file": "183935.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 18.289577364969073,
+    "envelope_db": 11.706587299070705
+  },
+  {
+    "file": "183935.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 3.8239014014951263,
+    "envelope_db": 8.655534600090819
+  },
+  {
+    "file": "183935.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 11.493976724174198,
+    "envelope_db": 9.63243427473921
+  },
+  {
+    "file": "168816.wav",
+    "role": "Whispering",
+    "kind": "identity",
+    "sisdr": 15.614018735333435,
+    "envelope_db": 4.4468040963998146
+  },
+  {
+    "file": "168816.wav",
+    "role": "Whispering",
+    "kind": "noise",
+    "sisdr": 7.380850868963217,
+    "envelope_db": 6.958230611100747
+  },
+  {
+    "file": "168816.wav",
+    "role": "Whispering",
+    "kind": "room",
+    "sisdr": 3.1967707432312045,
+    "envelope_db": 6.247967901662657
+  }
+]
