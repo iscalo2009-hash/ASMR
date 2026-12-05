@@ -56,3 +56,6 @@ Exportación opcional estéreo PCM24 desde DF3 y HRTF medidas, con interpolació
 
 ## Dereverberación offline avanzada
 Implementación propia de predicción lineal compleja ponderada recursiva (WPE mono), STFT 1024/512, cinco taps, retardo de cuatro tramas, olvido .995, regularización, reinicio de filtros inestables y sustracción limitada. Desactivada por defecto; control independiente para A/B. Inspiración técnica: https://nara-wpe.readthedocs.io/en/latest/ . No es el paquete Python NARA-WPE ni un modelo neuronal. No presupone separar perfectamente eco de susurros. Pruebas de duración, bypass, finitud y continuidad; validación perceptiva pendiente.
+
+## Aceleración GPU opcional de KEMAR offline
+Kernel WebGPU FIR estéreo con coeficientes medidos, interpolación de transición y continuidad entre bloques. Comprueba equivalencia numérica y tiempos CPU/GPU en el dispositivo antes de elegir GPU; ante error continúa en CPU con el mismo estado. No necesita CUDA ni dependencias externas. El runtime neural DF3 continúa en CPU/WASM; no se afirma inferencia neural GPU. La elección y su posible fallback se guardan en el JSON de exportación. No hay prueba física de GPU en CI; el plan y referencia CPU tienen pruebas de paridad.
