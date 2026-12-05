@@ -1,0 +1,8 @@
+# ASMR Enhancer Android
+Aplicación independiente de Creator Windows. Importa audio existente mediante el selector de Android; no solicita internet ni micrófono. Procesa audio por bloques, con PCM temporal en disco, FFT overlap-add, compensación de nivel adaptativa, reducción espectral limitada, espacialización KEMAR medida y limitador estéreo. Detecta doble mono por energía mid/side; para estéreo real conserva parte del side original. El modo original conserva la distribución estéreo, con ganancia y restauración. La inteligencia es análisis de señal y automatización, no DeepFilterNet ni un modelo semántico. Ajustes de movimiento, cercanía, volumen, reducción; A/B de 20 s; exporta WAV16/24. No se incluye ni publica ASMR 2.mp3.
+## Fuente acústica
+Yuqing Li (2023), KEMAR near-field HRTF, DOI 10.5281/zenodo.7626148, CC BY 4.0. Se seleccionan 18 posiciones medidas (20 y 45 cm, 9 azimuts), se incorporan retardos, se remuestrean y se compensa conjuntamente la energía de ambos oídos. Interpolación espectral; sin mediciones por debajo de 20 cm.
+## Compilación
+GitHub Actions Android Enhancer genera APK debug y publica un candidato en Releases. Requiere Java 17, Android SDK 35, Gradle 8.9. La clave debug no es una clave de distribución estable; puede requerir desinstalar una versión anterior.
+## Ajustes iniciales para ASMR 2.mp3
+Objetivo -27 dBFS de actividad, ganancia máxima 30 dB, 2 dB de reducción, amplitud 80%, movimiento 65%, cercanía 80%. Ajustar con la escucha A/B. La detección de actividad no distingue voz, respiración y otros sonidos por significado. El archivo de usuario no se incluye.
