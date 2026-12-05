@@ -1,0 +1,53 @@
+use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom,BufWriter},path::PathBuf,sync::{Arc,Mutex,atomic::{AtomicBool,AtomicU64,Ordering}},time::{SystemTime,UNIX_EPOCH}};
+use base64::{Engine as _,engine::general_purpose::STANDARD};
+use serde::Serialize;
+use tauri::{Manager,State};
+use symphonia::core::{audio::SampleBuffer,codecs::DecoderOptions,formats::FormatOptions,io::MediaSourceStream,meta::MetadataOptions,probe::Hint,errors::Error};
+type R<T>=Result<T,String>;
+fn err(e:impl std::fmt::Display)->String{e.to_string()}
+#[derive(Default)]pub struct AutoState(Mutex<Option<Arc<Job>>>);
+impl AutoState{pub fn busy(&self)->bool{self.0.lock().map(|v|v.is_some()).unwrap_or(true)}}
+struct Job{token:String,source:PathBuf,dir:PathBuf,cancel:AtomicBool,read:AtomicU64,info:Mutex<Option<Info>>,out:Mutex<Option<Output>>}
+struct Output{file:BufWriter<File>,frames:u64,rate:u32,written:u64}
+#[derive(Clone,Serialize)]#[serde(rename_all="camelCase")]pub struct Feature{db:f64,crest:f64,concentration:f64,detail:f64,peak_db:f64}
+#[derive(Clone,Serialize)]#[serde(rename_all="camelCase")]pub struct Info{rate:u32,frames:u64,rms:f64,peak:f64,side_ratio:f64,features:Vec<Feature>}
+#[derive(Serialize)]pub struct Selection{token:String,name:String}
+fn job(state:&AutoState,token:&str)->R<Arc<Job>>{let g=state.0.lock().map_err(err)?;g.as_ref().filter(|v|v.token==token).cloned().ok_or("Sesión automática no disponible".into())}
+fn check(j:&Job)->R<()>{if j.cancel.load(Ordering::Relaxed){Err("Cancelado".into())}else{Ok(())}}
+fn root(app:&tauri::AppHandle)->R<PathBuf>{let p=app.path().app_data_dir().map_err(err)?.join("automatic");fs::create_dir_all(&p).map_err(err)?;Ok(p)}
+#[tauri::command]pub async fn auto_select(app:tauri::AppHandle,state:State<'_,AutoState>,recording:State<'_,crate::recording::Recorder>,offline:State<'_,crate::recording::OfflineRecorder>)->R<Option<Selection>>{
+ if state.busy()||recording.busy()||offline.busy(){return Err("Termina la operación activa".into())}
+ let selected=tauri::async_runtime::spawn_blocking(||rfd::FileDialog::new().add_filter("Audio",&["wav","mp3","m4a","aac","flac","ogg","opus","mp4","aiff","aif","mkv"]).pick_file()).await.map_err(err)?;
+ let Some(source)=selected else{return Ok(None)};let mut g=state.0.lock().map_err(err)?;if g.is_some()||recording.busy()||offline.busy(){return Err("Estudio ocupado".into())}
+ let token=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos().to_string();let dir=root(&app)?.join(format!("{}.partial",token));fs::create_dir(&dir).map_err(err)?;
+ let name=source.file_name().unwrap_or_default().to_string_lossy().into_owned();
+ *g=Some(Arc::new(Job{token:token.clone(),source,dir,cancel:AtomicBool::new(false),read:AtomicU64::new(0),info:Mutex::new(None),out:Mutex::new(None)}));Ok(Some(Selection{token,name}))
+}
+#[derive(Default)]struct Acc{sum:f64,peak:f64,diff:f64,last:f64,sub:f64,sub_peak:f64,n:u32,sn:u32}
+impl Acc{fn add(&mut self,x:f64,rate:u32){self.sum+=x*x;self.peak=self.peak.max(x.abs());self.diff+=(x-self.last).powi(2);self.last=x;self.sub+=x*x;self.n+=1;self.sn+=1;if self.sn>=rate/50{self.sub_peak=self.sub_peak.max(self.sub/self.sn as f64);self.sub=0.;self.sn=0;}}
+ fn finish(&mut self)->Feature{let e=self.sum/self.n.max(1) as f64;let sp=self.sub_peak.max(self.sub/self.sn.max(1) as f64);let v=Feature{db:10.*(e+1e-14).log10(),crest:self.peak/(e+1e-14).sqrt(),concentration:sp/(e+1e-14),detail:self.diff/(self.sum+1e-12),peak_db:20.*(self.peak+1e-14).log10()};let last=self.last;*self=Self::default();self.last=last;v}}
+fn decode(j:&Job)->R<Info>{
+ let src=File::open(&j.source).map_err(err)?;let mut hint=Hint::new();if let Some(ext)=j.source.extension().and_then(|x|x.to_str()){hint.with_extension(ext);}
+ let mss=MediaSourceStream::new(Box::new(src),Default::default());let mut format=symphonia::default::get_probe().format(&hint,mss,&FormatOptions{enable_gapless:true,..Default::default()},&MetadataOptions::default()).map_err(err)?.format;
+ let track=format.default_track().ok_or("No se encontró una pista de audio")?;let id=track.id;let mut decoder=symphonia::default::get_codecs().make(&track.codec_params,&DecoderOptions::default()).map_err(err)?;
+ let mut out=BufWriter::with_capacity(262144,File::create(j.dir.join("source.f32")).map_err(err)?);
+ let mut rate=0;let mut frames=0u64;let mut sum=0f64;let mut side=0f64;let mut peak=0f64;let mut features=Vec::new();let mut acc=Acc::default();let mut bytes=Vec::new();
+ loop{check(j)?;let packet=match format.next_packet(){Ok(v)=>v,Err(Error::IoError(e)) if e.kind()==std::io::ErrorKind::UnexpectedEof=>break,Err(e)=>return Err(err(e))};if packet.track_id()!=id{continue}let audio=decoder.decode(&packet).map_err(err)?;let spec=*audio.spec();let channels=spec.channels.count();if !(1..=2).contains(&channels)||!(16000..=96000).contains(&spec.rate){return Err("Se admite mono o estéreo de 16 a 96 kHz".into())}if rate==0{rate=spec.rate}if rate!=spec.rate{return Err("Cambio de frecuencia dentro del archivo".into())}
+ let mut samples=SampleBuffer::<f32>::new(audio.capacity() as u64,spec);samples.copy_interleaved_ref(audio);bytes.clear();
+ for x in samples.samples().chunks_exact(channels){let l=x[0];let r=if channels==2{x[1]}else{l};if !l.is_finite()||!r.is_finite(){return Err("Muestra inválida".into())}let l=l.clamp(-1.,1.);let r=r.clamp(-1.,1.);bytes.extend(l.to_le_bytes());bytes.extend(r.to_le_bytes());let m=(l as f64+r as f64)*0.5;let s=(l as f64-r as f64)*0.5;sum+=m*m;side+=s*s;peak=peak.max((l as f64).abs().max((r as f64).abs()));acc.add(m,rate);if acc.n>=rate/5{features.push(acc.finish())}frames+=1;if frames*6>u32::MAX as u64-36||frames>rate as u64*14400{return Err("Límite: cuatro horas o 4 GB WAV".into())}}
+ out.write_all(&bytes).map_err(err)?;j.read.store(frames,Ordering::Relaxed);
+ }
+ if frames==0{return Err("Audio vacío".into())}if acc.n>0{features.push(acc.finish())}out.flush().map_err(err)?;
+ Ok(Info{rate,frames,rms:10.*(sum/frames as f64+1e-14).log10(),peak:20.*(peak+1e-14).log10(),side_ratio:10.*((side+1e-14)/(sum+1e-14)).log10(),features})
+}
+#[tauri::command]pub async fn auto_decode(state:State<'_,AutoState>,token:String)->R<Info>{let j=job(&state,&token)?;tauri::async_runtime::spawn_blocking(move||{let i=decode(&j)?;*j.info.lock().map_err(err)?=Some(i.clone());Ok(i)}).await.map_err(err)?}
+#[tauri::command]pub fn auto_status(state:State<'_,AutoState>,token:String)->R<u64>{Ok(job(&state,&token)?.read.load(Ordering::Relaxed))}
+#[tauri::command]pub async fn auto_read(state:State<'_,AutoState>,token:String,offset:u64,count:u64)->R<String>{let j=job(&state,&token)?;tauri::async_runtime::spawn_blocking(move||{check(&j)?;let frames=j.info.lock().map_err(err)?.as_ref().ok_or("Audio sin analizar")?.frames;if count==0||count>96000||offset>frames||count>frames-offset{return Err("Rango inválido".into())}let mut f=File::open(j.dir.join("source.f32")).map_err(err)?;f.seek(SeekFrom::Start(offset*8)).map_err(err)?;let mut data=vec![0u8;count as usize*8];f.read_exact(&mut data).map_err(err)?;Ok(STANDARD.encode(data))}).await.map_err(err)?}
+fn wav_header(rate:u32,frames:u64)->R<[u8;44]>{let size=frames.checked_mul(6).filter(|&v|v<=u32::MAX as u64-36).ok_or("WAV demasiado grande")? as u32;let mut h=[0u8;44];h[..4].copy_from_slice(b"RIFF");h[4..8].copy_from_slice(&(36+size).to_le_bytes());h[8..16].copy_from_slice(b"WAVEfmt ");h[16..20].copy_from_slice(&16u32.to_le_bytes());h[20..22].copy_from_slice(&1u16.to_le_bytes());h[22..24].copy_from_slice(&2u16.to_le_bytes());h[24..28].copy_from_slice(&rate.to_le_bytes());h[28..32].copy_from_slice(&(rate*6).to_le_bytes());h[32..34].copy_from_slice(&6u16.to_le_bytes());h[34..36].copy_from_slice(&24u16.to_le_bytes());h[36..40].copy_from_slice(b"data");h[40..44].copy_from_slice(&size.to_le_bytes());Ok(h)}
+#[tauri::command]pub fn auto_output_start(state:State<'_,AutoState>,token:String)->R<()>{let j=job(&state,&token)?;check(&j)?;let i=j.info.lock().map_err(err)?;let i=i.as_ref().ok_or("Sin análisis")?;let mut o=j.out.lock().map_err(err)?;if o.is_some(){return Err("Salida ya abierta".into())}let mut file=BufWriter::with_capacity(262144,OpenOptions::new().write(true).create_new(true).open(j.dir.join("result.wav")).map_err(err)?);file.write_all(&wav_header(i.rate,i.frames)?).map_err(err)?;*o=Some(Output{file,frames:i.frames,rate:i.rate,written:0});Ok(())}
+#[tauri::command]pub async fn auto_append(state:State<'_,AutoState>,token:String,offset:u64,pcm:String)->R<()>{let j=job(&state,&token)?;tauri::async_runtime::spawn_blocking(move||{check(&j)?;if pcm.len()>800000{return Err("Bloque demasiado grande".into())}let data=STANDARD.decode(pcm).map_err(err)?;if data.is_empty()||data.len()%6!=0{return Err("PCM inválido".into())}let mut o=j.out.lock().map_err(err)?;let o=o.as_mut().ok_or("Salida cerrada")?;let n=(data.len()/6) as u64;if offset!=o.written||n>o.frames-o.written{return Err("Secuencia incorrecta".into())}o.file.write_all(&data).map_err(err)?;o.written+=n;Ok(())}).await.map_err(err)?}
+#[tauri::command]pub fn auto_finish(app:tauri::AppHandle,state:State<'_,AutoState>,token:String,backend:String,moves:u64)->R<String>{let j=job(&state,&token)?;check(&j)?;let mut guard=j.out.lock().map_err(err)?;let mut o=guard.take().ok_or("Sin salida")?;if o.written!=o.frames{return Err("Salida incompleta".into())}o.file.flush().map_err(err)?;o.file.get_ref().sync_all().map_err(err)?;drop(o.file);let name=format!("ASMR-binaural-{}",token);let dest=root(&app)?.join(&name);fs::remove_file(j.dir.join("source.f32")).map_err(err)?;fs::write(j.dir.join("render.json"),serde_json::to_vec_pretty(&serde_json::json!({"backend":backend,"moves":moves,"frames":o.frames,"rate":o.rate,"format":"WAV PCM24"})).map_err(err)?).map_err(err)?;fs::rename(&j.dir,&dest).map_err(err)?;let mut g=state.0.lock().map_err(err)?;*g=None;Ok(dest.join("result.wav").to_string_lossy().into_owned())}
+#[tauri::command]pub fn auto_cancel(state:State<'_,AutoState>,token:String)->R<()>{job(&state,&token)?.cancel.store(true,Ordering::Relaxed);Ok(())}
+#[tauri::command]pub fn auto_discard(state:State<'_,AutoState>,token:String)->R<()>{let mut g=state.0.lock().map_err(err)?;if g.as_ref().map(|v|v.token.as_str())==Some(token.as_str()){let j=g.take().unwrap();j.cancel.store(true,Ordering::Relaxed);drop(j.out.lock().map_err(err)?.take());fs::remove_dir_all(&j.dir).map_err(err)?;}Ok(())}
+#[tauri::command]pub fn auto_folder(app:tauri::AppHandle)->R<()>{std::process::Command::new("explorer.exe").arg(root(&app)?).spawn().map(|_|()).map_err(err)}
+#[cfg(test)]mod tests{use super::*;#[test]fn wav(){let h=wav_header(48000,512).unwrap();assert_eq!(&h[0..4],b"RIFF");assert_eq!(u32::from_le_bytes(h[40..44].try_into().unwrap()),3072);assert!(wav_header(48000,u64::MAX).is_err());}}
