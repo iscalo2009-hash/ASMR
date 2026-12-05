@@ -3,7 +3,9 @@ export const HOP=480, DELAY=3;
 export class OfflineDF{
  constructor(model,amount=.85,protect=.9){this.model=model;this.amount=Math.max(0,Math.min(1,amount));this.protect=Math.max(0,Math.min(1,protect));this.queue=[];this.carry=new Float32Array(0);this.total=0;this.emitted=0;this.previous=0;this.slow=0;this.mix=0;this.closed=false;}
  frame(input,out,valid=HOP){
-  const dry=input.slice();const wet=this.model.process(input);
+  const dry=input.slice();const wet=this.model.process(input);this.emit(dry,wet,out,valid);
+ }
+ emit(dry,wet,out,valid=HOP){
   this.queue.push({dry,valid});
   if(this.queue.length<=DELAY)return;
   const {dry:original,valid:n}=this.queue.shift();
@@ -34,4 +36,10 @@ export function matchLevels(a,b){
  const ga=1,gb=eb>1e-12?Math.max(.25,Math.min(4,Math.sqrt(ea/eb))):1;
  const scale=Math.min(1,.8/Math.max(1e-12,pa*ga,pb*gb));
  return {a:Float32Array.from(a,x=>x*ga*scale),b:Float32Array.from(b,x=>x*gb*scale),gainDb:20*Math.log10(gb)};
+}
+
+export class AsyncOfflineDF extends OfflineDF{
+ async frameAsync(input,out,valid=HOP){const dry=input.slice(),wet=await this.model.process(input);this.emit(dry,wet,out,valid);}
+ async push(samples){if(this.closed)throw Error('Flujo cerrado');this.total+=samples.length;const x=new Float32Array(this.carry.length+samples.length);x.set(this.carry);x.set(samples,this.carry.length);const out=[];let i=0;for(;i+HOP<=x.length;i+=HOP)await this.frameAsync(x.slice(i,i+HOP),out);this.carry=x.slice(i);return Float32Array.from(out);}
+ async finish(){if(this.closed)throw Error('Flujo cerrado');this.closed=true;const out=[];if(this.carry.length){const x=new Float32Array(HOP);x.set(this.carry);await this.frameAsync(x,out,this.carry.length);}for(let j=0;j<DELAY;j++)await this.frameAsync(new Float32Array(HOP),out,0);if(this.total!==this.emitted)throw Error('Duración de salida incorrecta');return Float32Array.from(out);}
 }
