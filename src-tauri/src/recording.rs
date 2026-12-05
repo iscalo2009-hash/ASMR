@@ -131,11 +131,11 @@ pub async fn recording_voice_read(app:tauri::AppHandle,id:String,offset:u64,coun
  Ok(STANDARD.encode(out))
 }
 #[tauri::command]
-pub fn offline_start(app:tauri::AppHandle,state:State<'_,OfflineRecorder>,id:String,frames:u64,start:u64,limit:u32,amount:f64,protect:f64,channels:u16,room:f64)->R<String>{
- let (dir,total)=finished_voice(&app,&id)?;if !room.is_finite()||!(0.0..=1.0).contains(&room)||![1,2].contains(&channels)||frames==0||start>total||frames>total-start||![6,12].contains(&limit)||!amount.is_finite()||!(0.0..=1.0).contains(&amount)||!protect.is_finite()||!(0.0..=1.0).contains(&protect){return Err("Parámetros inválidos".into())}
+pub fn offline_start(app:tauri::AppHandle,state:State<'_,OfflineRecorder>,id:String,frames:u64,start:u64,limit:u32,amount:f64,protect:f64,channels:u16,room:f64,backend:String)->R<String>{
+ let (dir,total)=finished_voice(&app,&id)?;if !["CPU","WebGPU FIR"].contains(&backend.as_str())||!room.is_finite()||!(0.0..=1.0).contains(&room)||![1,2].contains(&channels)||frames==0||start>total||frames>total-start||![6,12].contains(&limit)||!amount.is_finite()||!(0.0..=1.0).contains(&amount)||!protect.is_finite()||!(0.0..=1.0).contains(&protect){return Err("Parámetros inválidos".into())}
  let mut lock=state.0.lock().map_err(err)?;if lock.is_some(){return Err("Ya hay una restauración activa".into())}
  let token=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos().to_string();let final_dir=dir.join(format!("voz-ia-{}",token));let temp=dir.join(format!("voz-ia-{}.partial",token));fs::create_dir(&temp).map_err(err)?;
- *lock=Some(OfflineSession{token:token.clone(),dir:temp,final_dir,frames,written:0,channels,metadata:serde_json::json!({"model":"DeepFilterNet3 official","limitDb":limit,"amount":amount,"protection":protect,"sourceStart":start,"frames":frames,"rate":48000,"format":"PCM24","channels":channels,"spatial":channels==2,"roomPrediction":room})});Ok(token)
+ *lock=Some(OfflineSession{token:token.clone(),dir:temp,final_dir,frames,written:0,channels,metadata:serde_json::json!({"model":"DeepFilterNet3 official","limitDb":limit,"amount":amount,"protection":protect,"sourceStart":start,"frames":frames,"rate":48000,"format":"PCM24","channels":channels,"spatial":channels==2,"roomPrediction":room,"spatialBackend":backend})});Ok(token)
 }
 #[tauri::command]
 pub async fn offline_append(state:State<'_,OfflineRecorder>,token:String,offset:u64,pcm:String)->R<()>{
@@ -144,9 +144,9 @@ pub async fn offline_append(state:State<'_,OfflineRecorder>,token:String,offset:
  let limit=48000*SEG_SECONDS;let mut pos=0;while pos<frames{let seg=s.written/limit;let n=(frames-pos).min(limit-s.written%limit);append_wav(&s.dir.join(format!("voz-restaurada-{:04}.wav",seg+1)),48000,s.channels,&data[pos as usize*stride..(pos+n) as usize*stride])?;pos+=n;s.written+=n;}Ok(())
 }
 #[tauri::command]
-pub async fn offline_finish(state:State<'_,OfflineRecorder>,token:String)->R<String>{
- let mut lock=state.0.lock().map_err(err)?;let s=lock.as_ref().ok_or("No hay restauración")?;if s.token!=token||s.written!=s.frames{return Err("Restauración incompleta".into())}
- fs::write(s.dir.join("restoration.json"),serde_json::to_vec_pretty(&s.metadata).map_err(err)?).map_err(err)?;fs::rename(&s.dir,&s.final_dir).map_err(err)?;let path=s.final_dir.to_string_lossy().into_owned();*lock=None;Ok(path)
+pub async fn offline_finish(state:State<'_,OfflineRecorder>,token:String,backend:String)->R<String>{
+ let mut lock=state.0.lock().map_err(err)?;let s=lock.as_mut().ok_or("No hay restauración")?;if !["CPU","WebGPU FIR","CPU (fallback)"].contains(&backend.as_str()){return Err("Backend inválido".into())}if s.token!=token||s.written!=s.frames{return Err("Restauración incompleta".into())}
+ s.metadata["finalSpatialBackend"]=serde_json::json!(backend);fs::write(s.dir.join("restoration.json"),serde_json::to_vec_pretty(&s.metadata).map_err(err)?).map_err(err)?;fs::rename(&s.dir,&s.final_dir).map_err(err)?;let path=s.final_dir.to_string_lossy().into_owned();*lock=None;Ok(path)
 }
 #[tauri::command]
 pub fn offline_abort(state:State<'_,OfflineRecorder>,token:String)->R<()>{
