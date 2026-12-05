@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {RoomPrediction} from '../src/offline-room.mjs';
+function run(x,a,block){const p=new RoomPrediction(a),out=[];for(let i=0;i<x.length;i+=block)out.push(...p.push(x.slice(i,i+block)));out.push(...p.finish());return out}
+test('room prediction bypass reconstructs short and partial blocks',()=>{for(const n of [1,511,512,513,20013]){const x=Float32Array.from({length:n},(_,i)=>.2*Math.sin(i*.13));const y=run(x,0,731);assert.equal(y.length,n);assert.ok(y.every((v,i)=>Math.abs(v-x[i])<1e-6))}});
+test('recursive room prediction is finite and continuous across chunks',()=>{const x=Float32Array.from({length:30000},(_,i)=>.1*Math.sin(i*.12)*Math.exp(-(i%7000)/2000));const a=run(x,.5,731),b=run(x,.5,4000);assert.equal(a.length,x.length);assert.ok(a.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b[i])<1e-6));assert.ok(a.some((v,i)=>Math.abs(v-x[i])>1e-5))});
