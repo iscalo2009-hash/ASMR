@@ -1,0 +1,2 @@
+import {AutoShape} from './auto-director.mjs';import {renderFFT} from './auto-fft.mjs';
+let shape:any;self.onmessage=({data:m})=>{try{if(m.type==='init'){shape=new AutoShape(m.plan);self.postMessage({ok:true});return}if(m.type==='shape'){const r=shape.push(m.samples);self.postMessage({ok:true,...r},[r.mid.buffer,r.side.buffer]);return}if(m.type==='fir'){const samples=renderFFT(m.plan);self.postMessage({ok:true,samples},[samples.buffer]);return}throw Error('Operación desconocida')}catch(e){self.postMessage({ok:false,error:String(e)})}};
