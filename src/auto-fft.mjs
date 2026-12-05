@@ -1,0 +1,9 @@
+// Overlap-save FIR. One complex inverse FFT delivers both ears.
+// Input history and per-sample crossfades use the exact same plan as WebGPU.
+function transform(r,im,inverse=false){const n=r.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=r[i];r[i]=r[j];r[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}for(let size=2;size<=n;size*=2){const step=(inverse?2:-2)*Math.PI/size,half=size/2;for(let k=0;k<half;k++){const c=Math.cos(step*k),s=Math.sin(step*k);for(let i=k;i<n;i+=size){const j=i+half,a=r[j]*c-im[j]*s,b=r[j]*s+im[j]*c;r[j]=r[i]-a;im[j]=im[i]-b;r[i]+=a;im[i]+=b;}}}if(inverse)for(let i=0;i<n;i++){r[i]/=n;im[i]/=n}}
+export function renderFFT(p){const {count,taps,input,coeff,params}=p;if(!count||!taps||input.length!==count+taps-1)throw Error('Plan FIR inválido');const out=new Float32Array(count*2);let n=1;while(n<taps-1+2048)n*=2;const step=n-taps+1,ir=new Map(),xr=new Float64Array(n),xi=new Float64Array(n),tr=new Float64Array(n),ti=new Float64Array(n);
+ function bank(id){if(ir.has(id))return ir.get(id);const a=new Float64Array(n),b=new Float64Array(n);for(let k=0;k<taps;k++){a[k]=coeff[(id*2)*taps+k];b[k]=coeff[(id*2+1)*taps+k];}transform(a,b);const v=[a,b];ir.set(id,v);return v;}
+ for(let start=0;start<count;start+=step){const len=Math.min(step,count-start);xr.fill(0);xi.fill(0);xr.set(input.subarray(start,start+taps-1+len));transform(xr,xi);const ids=new Set();for(let i=start;i<start+len;i++){ids.add(params[i*4]);if(params[i*4+2]<1)ids.add(params[i*4+1]);}
+ for(const id of ids){const [a,b]=bank(id);for(let k=0;k<n;k++){tr[k]=xr[k]*a[k]-xi[k]*b[k];ti[k]=xr[k]*b[k]+xi[k]*a[k]}transform(tr,ti,true);for(let j=0;j<len;j++){const i=start+j,a0=params[i*4],b0=params[i*4+1],f=params[i*4+2],g=params[i*4+3]*((a0===id?f:0)+(b0===id?1-f:0));if(g){out[i*2]+=tr[taps-1+j]*g;out[i*2+1]+=ti[taps-1+j]*g;}}}
+ }return out;
+}
