@@ -89,6 +89,20 @@ jobs:
         with:
           path: public/sounds/recorded
           key: foley-20735877-${{ hashFiles('tools/foley-selection.json', 'tools/bundle-sounds.py') }}
+      - uses: actions/cache/restore@v4
+        id: rainpack
+        with:
+          path: public/sounds/rain
+          key: rain-pd-${{ hashFiles('tools/bundle-rain.ps1') }}
+      - name: Bundle real rain recordings
+        if: steps.rainpack.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./tools/bundle-rain.ps1
+      - uses: actions/cache/save@v4
+        if: steps.rainpack.outputs.cache-hit != 'true'
+        with:
+          path: public/sounds/rain
+          key: rain-pd-${{ hashFiles('tools/bundle-rain.ps1') }}
       - run: npm run build
       - name: Verify bundled acoustic asset and neural WASM
         shell: pwsh
@@ -105,8 +119,17 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build Windows installer using existing dist
         shell: pwsh
+        env:
+          CREATOR_UPDATE_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          '{"build":{"beforeBuildCommand":null}}' | Set-Content -Encoding utf8 ci-build.json
+          $cfg = @{build=@{beforeBuildCommand=$null}}
+          if ($env:CREATOR_UPDATE_PUBLIC_KEY -and $env:TAURI_SIGNING_PRIVATE_KEY) {
+            $cfg.bundle = @{createUpdaterArtifacts=$true}
+            $cfg.plugins = @{updater=@{pubkey=$env:CREATOR_UPDATE_PUBLIC_KEY;endpoints=@('https://github.com/iscalo2009-hash/ASMR/releases/download/creator-update-channel/latest.json');windows=@{installMode='passive'}}}
+          } else { Remove-Item Env:CREATOR_UPDATE_PUBLIC_KEY -ErrorAction SilentlyContinue; Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue }
+          ConvertTo-Json -InputObject $cfg -Depth 8 | Set-Content -Encoding utf8 ci-build.json
           npm run tauri build -- --config ci-build.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
@@ -127,13 +150,30 @@ jobs:
           if (!$setup) { throw 'Installer missing' }
           $out = 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item $setup.FullName "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe"
-          $hash = (Get-FileHash "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
-          "$hash  ASMR-Creator-1.0.1-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
+          Copy-Item $setup.FullName "$out/ASMR-Creator-1.0.2-Windows-x64-Setup.exe"
+          $hash = (Get-FileHash "$out/ASMR-Creator-1.0.2-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
+          "$hash  ASMR-Creator-1.0.2-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
           $count = 0
           if (Test-Path dist/sounds/recorded/manifest.json) { $count = @(Get-Content dist/sounds/recorded/manifest.json -Raw | ConvertFrom-Json).Count }
           $gpu = Test-Path dist/models/gpu/denoiser_model.onnx
-          $notes = "Windows release candidate. Real recorded clips bundled: $count. Neural GPU model bundled: $gpu (physical GPU validation pending). CPU model and KEMAR required. Unsigned installer; validate audio and long recordings on target hardware."
-          $tag = "v1.0.1-rc.${{ github.run_number }}"
-          gh release create $tag "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.0.1 RC ${{ github.run_number }}" --notes $notes --prerelease
+          $rain = @(Get-Content dist/sounds/rain/manifest.json -Raw | ConvertFrom-Json).Count
+          $notes = "Real rain recordings: $rain. Windows release candidate. Real recorded clips bundled: $count. Neural GPU model bundled: $gpu (physical GPU validation pending). CPU model and KEMAR required. Unsigned installer; validate audio and long recordings on target hardware."
+          $tag = "v1.0.2-rc.${{ github.run_number }}"
+          gh release create $tag "$out/ASMR-Creator-1.0.2-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.0.2 RC ${{ github.run_number }}" --notes $notes --prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+
+          $sig = "$($setup.FullName).sig"
+          if (Test-Path $sig) {
+            $signature = (Get-Content $sig -Raw).Trim()
+            $asset = "ASMR-Creator-1.0.2-Windows-x64-Setup.exe"
+            $manifest = @{version='1.0.2';notes='Creator 1.0.2';pub_date=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');platforms=@{'windows-x86_64'=@{signature=$signature;url="https://github.com/${{ github.repository }}/releases/download/$tag/$asset"}}}
+            ConvertTo-Json -InputObject $manifest -Depth 8 | Set-Content -Encoding utf8 "$out/latest.json"
+            Copy-Item $sig "$out/$asset.sig"
+            gh release upload $tag "$out/$asset.sig" "$out/latest.json"
+            if ($LASTEXITCODE -ne 0) { throw 'Signature publication failed' }
+            gh release view creator-update-channel --json tagName 2>$null
+            if ($LASTEXITCODE -ne 0) { gh release create creator-update-channel --target "${{ github.sha }}" --title "Creator signed update channel" --notes "Signed update manifest only" --prerelease }
+            if ($LASTEXITCODE -ne 0) { throw 'Update channel unavailable' }
+            gh release upload creator-update-channel "$out/latest.json" --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Update manifest publication failed' }
+          }
