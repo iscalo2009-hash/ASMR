@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { detailTarget,tailGain } from '../public/acoustic-control.mjs';
 import { DeepFilter } from '@lofcz/deepfilternet-web';
 
 test('bundled CPU model preserves the measured three-frame alignment',async()=>{
@@ -29,7 +30,8 @@ test('bundled CPU model preserves the measured three-frame alignment',async()=>{
 
 test('aligned voice and stationary residual reconstruct the delayed input across render blocks',()=>{
   let Processor;
-  vm.runInNewContext(fs.readFileSync(new URL('../public/restoration-worklet.js',import.meta.url),'utf8'),{
+  vm.runInNewContext(fs.readFileSync(new URL('../public/restoration-worklet.js',import.meta.url),'utf8').replace(/^import .*;\n/,''),{
+    detailTarget,
     AudioWorkletProcessor:class {port={postMessage(){}};},
     registerProcessor:(_,ctor)=>{Processor=ctor}
   });
@@ -56,3 +58,5 @@ test('aligned voice and stationary residual reconstruct the delayed input across
 });
 
 // The 6 dB runtime still has to satisfy the measured alignment test above.
+
+test('conservative detail and room guards',()=>{assert.equal(tailGain(1,4,.01,1,.5,1,0),1);assert.equal(tailGain(1,4,.01,1,0,0,0),1);assert.ok(tailGain(1,4,.01,1,0,1,0)>=10**(-2/20));assert.ok(detailTarget(1,.01,.01,.85,1)<.85);assert.equal(detailTarget(1,1,1,.85,1),.85)});
