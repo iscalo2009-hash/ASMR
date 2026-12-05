@@ -1,3 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {catalog,generateSound} from '../src/sound-library.mjs';
-test('108 uniquely identified local procedural variants',()=>{assert.equal(catalog.length,108);assert.equal(new Set(catalog.map(x=>x.id)).size,108)});
+test('144 uniquely identified local procedural variants',()=>{assert.equal(catalog.length,144);assert.equal(new Set(catalog.map(x=>x.id)).size,144)});
 test('all families generate bounded finite non-silent audio deterministically',()=>{for(const item of catalog.filter((_,i)=>i%6===0)){const x=generateSound({...item,duration:1},8000),y=generateSound({...item,duration:1},8000);assert.deepEqual(x,y);assert.ok(x.every(v=>Number.isFinite(v)&&Math.abs(v)<=.25));assert.ok(x.some(v=>Math.abs(v)>1e-5))}});
+
+test('36 taps in six material families',()=>{const taps=catalog.filter(x=>x.category==='Toquecitos');assert.equal(taps.length,36);assert.equal(new Set(taps.map(x=>x.kind)).size,6);for(const item of taps){const data=generateSound({...item,duration:1},8000);assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<=.25));assert.ok(data.some(v=>Math.abs(v)>1e-5));}});
