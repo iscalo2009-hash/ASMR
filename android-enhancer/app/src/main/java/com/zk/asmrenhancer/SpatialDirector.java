@@ -28,19 +28,19 @@ public final class SpatialDirector {
  }
  public static Plan make(Analysis a,double quiet,double active){
   int n=a.frames.size();Plan p=new Plan(n);if(n==0)return p;
-  for(int i=0;i<n;i++){int t=label(a.frames.get(i),quiet,active);p.type[i]=(byte)t;p.counts[t]++;}
+  int[] hist=new int[141];int left=0,right=0;for(int i=0;i<n;i++){while(right<Math.min(n,i+151)){hist[(int)Enhancer.clamp(Math.round(a.frames.get(right++).db)+140,0,140)]++;}while(left<Math.max(0,i-150)){hist[(int)Enhancer.clamp(Math.round(a.frames.get(left++).db)+140,0,140)]--;}int count=right-left;double q=Math.min(quiet+16,ComfortPlan.percentile(hist,count,.15)),a85=ComfortPlan.percentile(hist,count,.85);q=Math.min(q,a85-18);int t=label(a.frames.get(i),q,a85);p.type[i]=(byte)t;p.counts[t]++;}
   double angle=0,near=.7,target=0;int stable=0,side=-1,quietRun=0;int lastType=QUIET;boolean pending=false;
   for(int i=0;i<n;i++){
    int t=p.type[i];Frame f=a.frames.get(i);int ahead=t;for(int j=i+1;j<Math.min(n,i+6);j++)if(p.type[j]!=QUIET){ahead=p.type[j];break;}
    quietRun=t==QUIET?quietRun+1:0;stable++;
    // Reposition during a pause preceding a new acoustic event, not by elapsed time alone.
-   if(stable>=32&&quietRun>=3&&ahead!=QUIET&&!pending){side=-side;target=ahead==SOFT?side*72:ahead==TRANSIENT?side*27:side*49;stable=0;pending=true;p.moves++;}
+   if(stable>=32&&quietRun>=3&&ahead!=QUIET&&!pending){side=-side;target=ahead==SOFT?side*78:ahead==TRANSIENT?side*25:side*55;stable=0;pending=true;p.moves++;}
    else if(t!=QUIET&&lastType!=t&&lastType!=QUIET&&stable>=55){
     int matches=0;for(int j=i;j<Math.min(n,i+8);j++)if(p.type[j]==t)matches++;
-    if(matches>=5&&t!=TRANSIENT){side=-side;target=t==SOFT?side*70:side*42;stable=0;p.moves++;}
+    if(matches>=5&&t!=TRANSIENT){side=-side;target=t==SOFT?side*75:side*48;stable=0;p.moves++;}
    }
    if(t!=QUIET)pending=false;
-   double distance=t==SOFT?.96:t==SUSTAINED?.72:t==TRANSIENT?.32:near;
+   double distance=t==SOFT?.98:t==SUSTAINED?.82:t==TRANSIENT?.38:near;
    // Look ahead for sharp transients: pull back gently before they arrive.
    for(int j=i;j<Math.min(n,i+4);j++)if(p.type[j]==TRANSIENT)distance=Math.min(distance,.40);
    if(t==TRANSIENT&&f.db>active+8)distance=.15;
