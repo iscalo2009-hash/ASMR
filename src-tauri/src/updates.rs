@@ -27,13 +27,13 @@ pub async fn creator_check_update(app:AppHandle)->Result<UpdateInfo,String>{
 #[tauri::command]
 pub fn creator_open_releases()->Result<(),String>{std::process::Command::new("explorer.exe").arg(RELEASES).spawn().map(|_|()).map_err(|e|e.to_string())}
 #[tauri::command]
-pub async fn creator_install_update(app:AppHandle,recording:State<'_,Recorder>,offline:State<'_,OfflineRecorder>)->Result<(),String>{
- if recording.busy()||offline.busy(){return Err("Termina la sesión antes de actualizar".into())}
+pub async fn creator_install_update(app:AppHandle,recording:State<'_,Recorder>,offline:State<'_,OfflineRecorder>,automatic:State<'_,crate::automatic::AutoState>)->Result<(),String>{
+ if recording.busy()||offline.busy()||automatic.busy(){return Err("Termina la sesión antes de actualizar".into())}
  let pubkey=key().ok_or("Este instalador no contiene una clave de actualización; usa GitHub Releases")?;
  let url=url::Url::parse(CHANNEL).map_err(|e|e.to_string())?;
  let update=app.updater_builder().pubkey(pubkey).endpoints(vec![url]).map_err(|e|e.to_string())?.build().map_err(|e|e.to_string())?.check().await.map_err(|e|e.to_string())?.ok_or("No hay actualización firmada")?;
  let data=update.download(|_,_|{},||{}).await.map_err(|e|e.to_string())?;
- if recording.busy()||offline.busy(){return Err("Se inició una grabación; instalación cancelada".into())}
+ if recording.busy()||offline.busy()||automatic.busy(){return Err("Se inició una grabación; instalación cancelada".into())}
  update.install(data).map_err(|e|e.to_string())?;
  Ok(())
 }
