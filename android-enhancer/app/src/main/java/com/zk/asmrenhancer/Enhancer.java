@@ -9,7 +9,7 @@ public final class Enhancer {
  public static class Config {
   public double target=-27, maxGain=30, noiseDb=2, width=.8, motion=.65, near=.8;
   public double quietDb=-62,typicalDb=-52,activeDb=-36;public boolean automatic=false;
-  public SpatialDirector.Plan plan; public int mode=0; // 0 adaptive, 1 stationary, 2 left/right slow, 3 original stereo
+  public SpatialDirector.Plan plan;public ComfortPlan comfort; public int mode=0; // 0 adaptive, 1 stationary, 2 left/right slow, 3 original stereo
  }
  public static final class Bank {
   final float[][][] taps;
@@ -36,6 +36,7 @@ public final class Enhancer {
  public static final class Processor {
   final int rate;final Config cfg;final FFT fft=new FFT();final double[][][] hr=new double[18][2][N],hi=new double[18][2][N];
   final double[] prev=new double[H],prevSide=new double[H],win=new double[2*H],re=new double[N],im=new double[N],tr=new double[N],ti=new double[N],floor=new double[N/2+1],mask=new double[N/2+1];
+  final double[] toneGain=new double[N/2+1];
   final double[][] ola=new double[2][N],out=new double[2][H];
   double slowRms=.002,quiet=.0005,amp=1,limit=1,phase=0,pan=0,hp=0,last=0;long blocks=0;final boolean stereo;double sceneAge=0,sceneTarget=0,sceneHold=7,quietTime=0,proximity=.82;int scene=0;
   public double inputDb=-100,outputDb=-100,position=0;
@@ -50,8 +51,8 @@ public final class Enhancer {
   }
   /** Input H frames (mono mid, optional side); returned arrays reused next call. Output has H-frame initial latency. */
   public double[][] process(double[] mid,double[] side){
-   double sum=0,peak=0,dt=H/(double)rate;
-   for(int k=0;k<H;k++){double v=mid[k];hp=v-last+Math.exp(-2*Math.PI*42/rate)*hp;last=v;mid[k]=hp;sum+=hp*hp;peak=Math.max(peak,Math.abs(hp));}
+   double sum=0,peak=0,dt=H/(double)rate,at=Math.max(0,(blocks-1)*H/(double)rate);double hpAlpha=Math.exp(-2*Math.PI*42/rate);
+   for(int k=0;k<H;k++){double v=mid[k];hp=v-last+hpAlpha*hp;last=v;mid[k]=hp;sum+=hp*hp;peak=Math.max(peak,Math.abs(hp));}
    double rms=Math.sqrt(sum/H+1e-14);inputDb=20*Math.log10(rms);
    quiet+= (rms<quiet?.035:.00035)*(rms-quiet);quiet=clamp(quiet,.00005,.02);
    boolean active=rms>Math.max(.00018,quiet*1.75);
@@ -59,6 +60,7 @@ public final class Enhancer {
    if(active)slowRms+=a*(rms-slowRms);
    double want=clamp(gain(cfg.target)/Math.max(.0003,slowRms),gain(-12),gain(cfg.maxGain));
    if(cfg.automatic){double relative=clamp((inputDb-cfg.quietDb-1)/13,0,1);double softTarget=cfg.target-8+relative*8;double local=clamp(gain(softTarget)/Math.max(rms,.00015),gain(-12),gain(cfg.maxGain));double baseline=clamp(gain(cfg.target-cfg.activeDb),1,gain(cfg.maxGain));want=relative*(.55*want+.45*local)+(1-relative)*baseline;want=Math.min(want,.62/Math.max(peak,.0001));double k=1-Math.exp(-dt/(want<amp?.045:.9));amp+=k*(want-amp);}else if(active){double k=1-Math.exp(-dt/(want<amp?.075:1.15));amp+=k*(want-amp);}
+   if(cfg.comfort!=null){double desiredGain=gain(cfg.comfort.gain(at));amp=desiredGain;}
    // Activity-aware trajectory: slow movement, slower during energetic transients. No semantic inference.
    double motion=cfg.mode==0?cfg.motion:cfg.mode==2?1:0;
    phase+=dt*(.14+.10*motion)*(active?.55:1.0);
@@ -78,19 +80,21 @@ public final class Enhancer {
     if(cfg.noiseDb<=0)target=1;mask[k]+=(target-mask[k])*.2;
    }
    double u=clamp((pan+80)/20,0,8),f=u-Math.floor(u);int j=(int)Math.floor(u),j2=Math.min(8,j+1);
-   double near=clamp(cfg.automatic?proximity:cfg.near,0,1),spatial=cfg.mode==3?0:1;
+   double near=clamp(cfg.automatic?proximity:cfg.near,0,1),spatial=cfg.mode==3?0:1;double extra=cfg.comfort!=null&&spatial>0?cfg.comfort.near(at)*near:0;double soften=cfg.comfort==null?0:cfg.comfort.soften(at),warm=cfg.comfort==null?0:cfg.comfort.warm(at);
+   for(int bin=0;bin<=N/2;bin++){double hz=bin*rate/(double)N,high=hz*hz/(hz*hz+36000000),low=160000/(hz*hz+160000);toneGain[bin]=gain(warm*low-soften*high);}
    for(int e=0;e<2;e++){
-    for(int k=0;k<N;k++){int bin=k<=N/2?k:N-k;double g=mask[bin]*amp;
+    double ear=ComfortPlan.earGain(pan,extra,e);
+    for(int k=0;k<N;k++){int bin=k<=N/2?k:N-k;double g=mask[bin]*amp*toneGain[bin]*ear;
      double ar=(hr[j][e][k]*(1-f)+hr[j2][e][k]*f)*near+(hr[9+j][e][k]*(1-f)+hr[9+j2][e][k]*f)*(1-near);
      double ai=(hi[j][e][k]*(1-f)+hi[j2][e][k]*f)*near+(hi[9+j][e][k]*(1-f)+hi[9+j2][e][k]*f)*(1-near);
      ar=ar*spatial+1-spatial;ai*=spatial;
      tr[k]=(re[k]*ar-im[k]*ai)*g;ti[k]=(re[k]*ai+im[k]*ar)*g;
     }
     fft.run(tr,ti,true);for(int k=0;k<N;k++)ola[e][k]+=tr[k];
-    for(int k=0;k<H;k++){double extra=stereo?prevSide[k]*amp*(cfg.mode==3?1:.40)*(e==0?1:-1):0;out[e][k]=ola[e][k]+extra;}
+    for(int k=0;k<H;k++){double sideExtra=stereo?prevSide[k]*amp*(cfg.mode==3?1:.40)*(e==0?1:-1):0;out[e][k]=ola[e][k]+sideExtra;}
     System.arraycopy(ola[e],H,ola[e],0,N-H);Arrays.fill(ola[e],N-H,N,0);
    }
-   double p=0;for(int e=0;e<2;e++)for(int k=0;k<H;k++)p=Math.max(p,Math.abs(out[e][k]));double needed=Math.min(1,.794328/Math.max(1e-9,p));limit=needed<limit?needed:Math.min(needed,limit+(1-Math.exp(-dt/.18))*(1-limit));double energy=0;
+   double p=0;for(int e=0;e<2;e++)for(int k=0;k<H;k++)p=Math.max(p,Math.abs(out[e][k]));double ceiling=cfg.comfort!=null?.707946:.794328;double needed=Math.min(1,ceiling/Math.max(1e-9,p));limit=needed<limit?needed:Math.min(needed,limit+(1-Math.exp(-dt/.18))*(1-limit));double energy=0;
    for(int e=0;e<2;e++)for(int k=0;k<H;k++){out[e][k]=clamp(out[e][k]*limit,-.794328,.794328);energy+=out[e][k]*out[e][k];}
    outputDb=10*Math.log10(energy/(2*H)+1e-14);System.arraycopy(mid,0,prev,0,H);System.arraycopy(side,0,prevSide,0,H);blocks++;return out;
   }
