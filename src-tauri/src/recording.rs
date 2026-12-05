@@ -31,7 +31,7 @@ pub fn recording_start(app:tauri::AppHandle,state:State<Recorder>,rate:u32)->R<R
  let s=Session{id,dir,rate,frames:0,seq:0};let out=info(&s);*lock=Some(s);Ok(out)
 }
 #[tauri::command]
-pub async fn recording_append(state:State<Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>)->R<u64>{
+pub async fn recording_append(state:State<'_, Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>)->R<u64>{
  if pcm.len()>MAX_CHUNK*4/3+8||events.len()>10000{return Err("Bloque demasiado grande".into())}
  let bytes=STANDARD.decode(pcm).map_err(err)?;if bytes.len()%9!=0||bytes.len()>MAX_CHUNK{return Err("Bloque PCM inválido".into())}
  let mut lock=state.0.lock().map_err(err)?;let s=lock.as_mut().ok_or("No hay sesión")?;if s.id!=id||s.seq!=seq{return Err("Sesión o secuencia incorrecta".into())}
@@ -46,7 +46,7 @@ pub async fn recording_append(state:State<Recorder>,id:String,seq:u64,pcm:String
  s.seq+=1;Ok(s.frames)
 }
 #[tauri::command]
-pub async fn recording_finish(state:State<Recorder>,id:String)->R<RecordingInfo>{
+pub async fn recording_finish(state:State<'_, Recorder>,id:String)->R<RecordingInfo>{
  let mut l=state.0.lock().map_err(err)?;let s=l.as_ref().ok_or("No hay sesión")?;if s.id!=id{return Err("Sesión incorrecta".into())}
  let result=info(s);fs::write(s.dir.join("session.json"),format!("{{\"rate\":{},\"frames\":{},\"segmentSeconds\":{},\"format\":\"PCM24\",\"state\":\"finished\"}}",s.rate,s.frames,SEG_SECONDS)).map_err(err)?;*l=None;Ok(result)
 }
