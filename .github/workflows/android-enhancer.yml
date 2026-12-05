@@ -21,8 +21,9 @@ jobs:
       - name: DSP regression tests
         run: |
           mkdir -p /tmp/asmr-test
-          javac -d /tmp/asmr-test android-enhancer/app/src/main/java/com/zk/asmrenhancer/Enhancer.java android-enhancer/tests/EngineTest.java
+          javac -d /tmp/asmr-test android-enhancer/app/src/main/java/com/zk/asmrenhancer/Enhancer.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/AutoProfile.java android-enhancer/tests/EngineTest.java android-enhancer/tests/AutoProfileTest.java
           java -cp /tmp/asmr-test com.zk.asmrenhancer.EngineTest
+          java -cp /tmp/asmr-test com.zk.asmrenhancer.AutoProfileTest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -44,8 +45,10 @@ jobs:
           key: android-kemar-7626148-${{ hashFiles('android-enhancer/tools/kemar.py') }}
       - name: Bundle license
         run: cp docs/HRTF_LICENSE.md android-enhancer/app/src/main/assets/HRTF_LICENSE.md
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Use runner Android SDK
+        run: |
+          test -n "$ANDROID_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -53,10 +56,10 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p release
-          cp android-enhancer/app/build/outputs/apk/debug/app-debug.apk release/ASMR-Enhancer-Android-1.0.apk
-          unzip -l release/ASMR-Enhancer-Android-1.0.apk | grep 'assets/kemar.bin'
+          cp android-enhancer/app/build/outputs/apk/debug/app-debug.apk release/ASMR-Enhancer-Android-1.1.apk
+          unzip -l release/ASMR-Enhancer-Android-1.1.apk | grep 'assets/kemar.bin'
           cd release
-          sha256sum ASMR-Enhancer-Android-1.0.apk > SHA256-Android.txt
+          sha256sum ASMR-Enhancer-Android-1.1.apk > SHA256-Android.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ASMR-Enhancer-Android-APK
@@ -66,4 +69,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-v1.0-rc.${{ github.run_number }}" release/* --target "${{ github.sha }}" --title "ASMR Enhancer Android 1.0 RC ${{ github.run_number }}" --notes "Local offline ASMR restoration and measured KEMAR spatialization. Debug-signed APK; real-device listening and long render performance pending. No user audio included." --prerelease
+          gh release create "android-v1.1-rc.${{ github.run_number }}" release/* --target "${{ github.sha }}" --title "ASMR Enhancer Android 1.1 Auto RC ${{ github.run_number }}" --notes "One-tap automatic restoration and measured KEMAR spatialization; no editor. Debug-signed APK; real-device listening and long render performance pending. No user audio included." --prerelease
