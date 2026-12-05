@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {OfflineDF,matchLevels,HOP} from '../src/offline-df.mjs';
+class Delay{q=[];process(x){this.q.push(x.slice());return this.q.length>3?this.q.shift():new Float32Array(HOP)}}
+test('offline arbitrary blocks and last partial frame preserve exact sample count and alignment',()=>{for(const n of [1,479,480,481,5000,96001]){const x=Float32Array.from({length:n},(_,i)=>.3*Math.sin(i*.11));const df=new OfflineDF(new Delay(),1,.9);const y=[];for(let i=0;i<n;i+=731)y.push(...df.push(x.slice(i,i+731)));y.push(...df.finish());assert.equal(y.length,n);for(let i=0;i<n;i++)assert.ok(Math.abs(y[i]-x[i])<1e-7);}});
+test('A/B equalizes RMS without clipping and handles silence',()=>{const a=Float32Array.from([.1,-.2,.3]),b=a.map(x=>x*.5);const p=matchLevels(a,b);assert.ok(Math.abs(p.gainDb-6.0206)<.001);assert.deepEqual([...p.a],[...p.b]);assert.ok(Number.isFinite(matchLevels(a,new Float32Array(3)).gainDb));});
