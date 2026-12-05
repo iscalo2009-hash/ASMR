@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 final class AudioIO {
  interface Progress {void set(String s,int percent);}
- static final class Input {File raw;int rate,channels;long frames;double rms,sideRatio,peak;boolean stereo;Input(File f){raw=f;}}
+ static final class Input {File raw;int rate,channels;long frames;double rms,sideRatio,peak;boolean stereo;final AutoProfile.Levels levels=new AutoProfile.Levels();Input(File f){raw=f;}}
  static void check(AtomicBoolean cancel)throws IOException{if(cancel.get())throw new IOException("Cancelado");}
  static Input decode(Context context,Uri uri,File dest,AtomicBoolean cancel,Progress progress)throws Exception{
   MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;Input data=new Input(dest);double sum=0,side=0,peak=0;long frames=0;
@@ -21,12 +21,12 @@ final class AudioIO {
    try(BufferedOutputStream out=new BufferedOutputStream(new FileOutputStream(dest),65536)){
     while(!done){check(cancel);if(!sent){int idx=codec.dequeueInputBuffer(10000);if(idx>=0){ByteBuffer b=codec.getInputBuffer(idx);b.clear();int n=ex.readSampleData(b,0);if(n<0){codec.queueInputBuffer(idx,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);sent=true;}else{codec.queueInputBuffer(idx,0,n,ex.getSampleTime(),0);ex.advance();}}}
      int idx=codec.dequeueOutputBuffer(info,10000);if(idx==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){MediaFormat f=codec.getOutputFormat();int rate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE),channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);if(frames>0&&(rate!=data.rate||channels!=data.channels))throw new IOException("Formato cambia durante grabación");data.rate=rate;data.channels=channels;int enc=f.containsKey(MediaFormat.KEY_PCM_ENCODING)?f.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;if(enc!=AudioFormat.ENCODING_PCM_16BIT||channels<1||channels>2||rate<16000||rate>96000)throw new IOException("Formato PCM no compatible");}
-     else if(idx>=0){stalled=0;ByteBuffer b=codec.getOutputBuffer(idx);if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){b.position(info.offset);b.limit(info.offset+info.size);byte[] bytes=new byte[info.size];b.get(bytes);int stride=data.channels*2;if(bytes.length%stride!=0)throw new IOException("PCM desalineado");out.write(bytes);for(int i=0;i<bytes.length;i+=stride){double l=(short)((bytes[i]&255)|(bytes[i+1]<<8))/32768.,r=data.channels==2?(short)((bytes[i+2]&255)|(bytes[i+3]<<8))/32768.:l;double m=(l+r)*.5,s=(l-r)*.5;sum+=m*m;side+=s*s;peak=Math.max(peak,Math.max(Math.abs(l),Math.abs(r)));frames++;}if(duration>0)progress.set("Analizando audio",Math.min(99,(int)(info.presentationTimeUs*100/duration)));if(frames*stride>2_000_000_000L)throw new IOException("Archivo demasiado largo para almacenamiento temporal");}
+     else if(idx>=0){stalled=0;ByteBuffer b=codec.getOutputBuffer(idx);if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){b.position(info.offset);b.limit(info.offset+info.size);byte[] bytes=new byte[info.size];b.get(bytes);int stride=data.channels*2;if(bytes.length%stride!=0)throw new IOException("PCM desalineado");out.write(bytes);for(int i=0;i<bytes.length;i+=stride){double l=(short)((bytes[i]&255)|(bytes[i+1]<<8))/32768.,r=data.channels==2?(short)((bytes[i+2]&255)|(bytes[i+3]<<8))/32768.:l;double m=(l+r)*.5,s=(l-r)*.5;sum+=m*m;data.levels.add(m,data.rate);side+=s*s;peak=Math.max(peak,Math.max(Math.abs(l),Math.abs(r)));frames++;}if(duration>0)progress.set("Analizando audio",Math.min(99,(int)(info.presentationTimeUs*100/duration)));if(frames*stride>2_000_000_000L)throw new IOException("Archivo demasiado largo para almacenamiento temporal");}
       done=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;codec.releaseOutputBuffer(idx,false);}
      else if(sent&&++stalled>2000)throw new IOException("El decodificador dejó de responder");
     }
    }
-   if(frames==0)throw new IOException("Audio vacío");data.frames=frames;data.rms=10*Math.log10(sum/frames+1e-14);data.sideRatio=10*Math.log10((side+1e-14)/(sum+1e-14));data.peak=20*Math.log10(peak+1e-14);data.stereo=data.channels==2&&data.sideRatio>-30;return data;
+   if(frames==0)throw new IOException("Audio vacío");data.frames=frames;data.rms=10*Math.log10(sum/frames+1e-14);data.sideRatio=10*Math.log10((side+1e-14)/(sum+1e-14));data.peak=20*Math.log10(peak+1e-14);data.stereo=data.channels==2&&data.sideRatio>-30;data.levels.finish();return data;
   }finally{if(codec!=null){try{codec.stop();}catch(Exception ignored){}codec.release();}ex.release();}
  }
  static void le(DataOutputStream d,long v,int n)throws IOException{for(int i=0;i<n;i++)d.writeByte((int)(v>>(8*i)));}
@@ -39,7 +39,7 @@ final class AudioIO {
     for(int i=0;i<n;i++){int j=i*in.channels*2;double l=(short)((bytes[j]&255)|(bytes[j+1]<<8))/32768.,r=in.channels==2?(short)((bytes[j+2]&255)|(bytes[j+3]<<8))/32768.:l;m[i]=(l+r)*.5;s[i]=(l-r)*.5;}
     if(original){for(int i=0;i<n;i++){sample(out,m[i]+s[i],bits);sample(out,m[i]-s[i],bits);}written+=n;}
     else{double[][] a=p.process(m,s);for(int i=0;i<previous;i++){sample(out,a[0][i],bits);sample(out,a[1][i],bits);}written+=previous;previous=n;}
-    read+=n;progress.set(original?"Preparando original":"Restaurando y espacializando",Math.min(100,(int)(written*100/count)));
+    read+=n;if(written==count||written/in.rate!=(written-previous)/in.rate)progress.set(original?"Preparando original":"Restaurando y espacializando",Math.min(100,(int)(written*100/count)));
    }
   }
  }
