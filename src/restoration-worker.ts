@@ -5,7 +5,7 @@ self.onmessage = async ({data}) => {
   try {
     const response = await fetch(data.modelUrl);
     if (!response.ok) throw Error('Modelo local no disponible');
-    const model = await DeepFilter.create({wasmUrl, model:new Uint8Array(await response.arrayBuffer()), attenuationLimit:12});
+    const model = await DeepFilter.create({wasmUrl, model:new Uint8Array(await response.arrayBuffer()), attenuationLimit:6});
     if (model.frameLength !== 480) throw Error('Tamaño de trama incompatible');
     const port: MessagePort = data.port;
     let previous = -1;
