@@ -2,7 +2,7 @@ import {calibratedPair,dbGain} from './level-calibration.mjs';
 import {nearest,resampleIR} from './hrtf-pack.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function motionTrack(events,fallback=[-.2,0,0]){
- const valid=events.filter(e=>e.id==='mic'&&Number.isFinite(e.time)&&Array.isArray(e.position)&&e.position.length===3&&e.position.every(Number.isFinite)).map(e=>({time:Math.max(0,e.time),position:e.position.slice(),volume:Number.isFinite(e.volume)?clamp(e.volume,0,1):.65,detail:Number.isFinite(e.detail)?clamp(e.detail,-6,6):0})).sort((a,b)=>a.time-b.time);
+ const valid=events.filter(e=>e.id==='mic'&&Number.isFinite(e.time)&&Array.isArray(e.position)&&e.position.length===3&&e.position.every(Number.isFinite)).map(e=>({time:Math.max(0,e.time),position:e.position.slice(),volume:Number.isFinite(e.volume)?clamp(e.volume,0,1.5):.65,detail:Number.isFinite(e.detail)?clamp(e.detail,-6,6):0})).sort((a,b)=>a.time-b.time);
  if(!valid.length)valid.push({time:0,position:fallback.slice(),volume:.65,detail:0});
  if(valid[0].time>0)valid.unshift({...valid[0],time:0});
  return valid;
