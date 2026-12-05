@@ -6,3 +6,6 @@ Yuqing Li (2023), KEMAR near-field HRTF, DOI 10.5281/zenodo.7626148, CC BY 4.0. 
 GitHub Actions Android Enhancer genera APK debug y publica un candidato en Releases. Requiere Java 17, Android SDK 35, Gradle 8.9. La clave debug no es una clave de distribución estable; puede requerir desinstalar una versión anterior.
 ## Ajustes iniciales para ASMR 2.mp3
 Objetivo -27 dBFS de actividad, ganancia máxima 30 dB, 2 dB de reducción, amplitud 80%, movimiento 65%, cercanía 80%. Ajustar con la escucha A/B. La detección de actividad no distingue voz, respiración y otros sonidos por significado. El archivo de usuario no se incluye.
+
+## 1.1 automática
+Sin controles de edición, selector de perfil ni recorte. Seleccionar archivo inicia análisis integral y render automático; luego escuchar original/resultado y guardar WAV24. Perfil por histograma RMS de un segundo, ganancia adaptativa limitada, reducción espectral leve y permanencias con transiciones dependientes de actividad. Para ASMR 2.mp3 el análisis local completo obtuvo duración 1489.392 s decodificada, RMS -39.32 dBFS, pico -3.36 dBFS, percentiles RMS P10 -62.55, P50 -52.32, P90 -33.70 dBFS y canales iguales. No se publica el audio. No recupera posiciones físicas originales ni usa una red neuronal; crea una escena binaural plausible. Validación auditiva y rendimiento en teléfono pendientes.
