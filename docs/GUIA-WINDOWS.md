@@ -1,5 +1,5 @@
 # ASMR Creator 1.0 · guía Windows
-1. Descarga el instalador Setup.exe desde Releases o el artefacto ASMR-Creator-Windows de Actions. El candidato no está firmado comercialmente.
+1. Cuando la compilación de main termine correctamente, descarga el instalador Setup.exe desde Releases o el artefacto ASMR-Creator-Windows de Actions. El candidato no está firmado comercialmente.
 2. Usa auriculares. Activa el micrófono, calibra ruido durante tres segundos de silencio y activa monitor si quieres escucharte.
 3. Arrastra el punto rosa para mover la voz. Rueda: altura; Shift+arrastrar: precisión; botón derecho: cámara.
 4. Graba, pausa, marca errores, usa retomas y teleprompter. El sonido preescuchado no se dirige a la mezcla, pero puede captarlo un micrófono si sale por altavoces.
