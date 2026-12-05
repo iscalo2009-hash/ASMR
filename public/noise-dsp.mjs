@@ -1,3 +1,4 @@
+import {tailGain} from './acoustic-control.mjs';
 import {bandIndex,bandGuidance,updateNoise,spectralGain} from './neural-bands.mjs';
 export function fft(re,im,inverse=false){
  const n=re.length;
@@ -8,13 +9,13 @@ export function fft(re,im,inverse=false){
 
 export class SpectralNoise{
  constructor(rate=48000,n=1024){
-  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;this.neuralFactor=1;this.bands=[0,0,0,0];this.noiseBands=[0,0,0,0];this.neuralIn=new Float64Array(n);this.nr=new Float64Array(n);this.ni=new Float64Array(n);this.rawBand=new Float64Array(8);this.wetBand=new Float64Array(8);this.rawAvg=new Float64Array(8);this.wetAvg=new Float64Array(8);this.guides=new Float64Array(8).fill(1);this.power=new Float64Array(n/2+1);this.prevPower=new Float64Array(n/2+1);this.baseNoise=new Float64Array(n/2+1);this.binBands=Uint8Array.from({length:n/2+1},(_,k)=>bandIndex(k*rate/n));this.neuralAmount=.55;this.hybrid=false;this.neuralSamples=0;this.neuralValid=false;this.adapt=true;this.quietFrames=0;this.activity=0;this.adapted=false;
+  this.n=n;this.h=n/2;this.rate=rate;this.t=0;this.in=new Float64Array(n);this.r=new Float64Array(n);this.i=new Float64Array(n);this.win=Float64Array.from({length:n},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/n)));this.clean=new Float64Array(n*4);this.res=new Float64Array(n*4);this.noise=new Float64Array(n/2+1);this.gains=new Float64Array(n/2+1).fill(1);this.strength=.55;this.protect=.8;this.cal=0;this.count=0;this.ready=false;this.finished=false;this.level=0;this.neuralFactor=1;this.bands=[0,0,0,0];this.noiseBands=[0,0,0,0];this.neuralIn=new Float64Array(n);this.nr=new Float64Array(n);this.ni=new Float64Array(n);this.rawBand=new Float64Array(8);this.wetBand=new Float64Array(8);this.rawAvg=new Float64Array(8);this.wetAvg=new Float64Array(8);this.guides=new Float64Array(8).fill(1);this.power=new Float64Array(n/2+1);this.prevPower=new Float64Array(n/2+1);this.baseNoise=new Float64Array(n/2+1);this.binBands=Uint8Array.from({length:n/2+1},(_,k)=>bandIndex(k*rate/n));this.neuralAmount=.55;this.hybrid=false;this.neuralSamples=0;this.neuralValid=false;this.adapt=true;this.quietFrames=0;this.activity=0;this.adapted=false;this.roomAmount=0;this.roomTail=new Float64Array(8);this.roomDelay=new Float64Array(8*6);this.roomCursor=0;this.roomPrev=new Float64Array(8);this.roomGains=new Float64Array(8).fill(1);this.roomBase=new Float64Array(8);this.roomReduction=0;
  }
- calibrate(seconds=3){this.cal=Math.max(1,Math.ceil(seconds*this.rate/this.h));this.count=0;this.ready=false;this.finished=false;this.noise.fill(0);this.baseNoise.fill(0);this.gains.fill(1);this.quietFrames=0;this.adapted=false;this.guides.fill(1);this.rawAvg.fill(0);this.wetAvg.fill(0)}
+ calibrate(seconds=3){this.cal=Math.max(1,Math.ceil(seconds*this.rate/this.h));this.count=0;this.ready=false;this.finished=false;this.noise.fill(0);this.baseNoise.fill(0);this.gains.fill(1);this.quietFrames=0;this.adapted=false;this.guides.fill(1);this.rawAvg.fill(0);this.wetAvg.fill(0);this.roomTail.fill(0);this.roomDelay.fill(0);this.roomPrev.fill(0);this.roomGains.fill(1);this.roomBase.fill(0);this.roomReduction=0;this.roomCursor=0}
  frame(){
   const n=this.n,t=this.t;for(let j=0;j<n;j++){this.r[j]=this.in[(t-n+j)%n]*this.win[j];this.i[j]=0}fft(this.r,this.i);
   const learning=this.cal>0;
-  if(learning){this.count++;for(let k=0;k<=n/2;k++){const p=this.r[k]**2+this.i[k]**2;this.noise[k]+=(p-this.noise[k])/this.count}if(--this.cal===0){this.baseNoise.set(this.noise);this.ready=true;this.finished=true}}
+  if(learning){this.count++;for(let k=0;k<=n/2;k++){const p=this.r[k]**2+this.i[k]**2;this.noise[k]+=(p-this.noise[k])/this.count}if(--this.cal===0){this.baseNoise.set(this.noise);this.roomBase.fill(0);for(let k=0;k<=n/2;k++)this.roomBase[this.binBands[k]]+=this.baseNoise[k];this.ready=true;this.finished=true}}
   const valid=this.neuralSamples>=this.rate*.5;
   if(valid){for(let j=0;j<n;j++){this.nr[j]=this.neuralIn[(t-n+j)%n]*this.win[j];this.ni[j]=0}fft(this.nr,this.ni)}
   this.rawBand.fill(0);this.wetBand.fill(0);let total=0,baseTotal=0,flux=0;
@@ -32,12 +33,15 @@ export class SpectralNoise{
   let mean=0;
   for(let b=0;b<8;b++){this.rawAvg[b]+=.025*(this.rawBand[b]-this.rawAvg[b]);this.wetAvg[b]+=.025*(this.wetBand[b]-this.wetAvg[b]);const g=bandGuidance(this.rawAvg[b],this.wetAvg[b],this.hybrid?0:this.neuralAmount,this.protect,b,this.activity,this.neuralValid&&!learning&&this.ready);this.guides[b]+=(g-this.guides[b])*(g>this.guides[b]?.035:.25);mean+=this.guides[b]}
   this.neuralFactor=mean/8;
+  // Bounded late-energy estimate, not WPE or a learned classifier.
+  let roomSum=0;for(let b=0;b<8;b++){const p=this.rawBand[b],j=this.roomCursor*8+b,delayed=this.roomDelay[j],prev=this.roomPrev[b];this.roomDelay[j]=p;this.roomTail[b]=Math.max(delayed,this.roomTail[b]*.92);this.roomPrev[b]=p;const fall=Math.max(0,Math.min(1,(prev-p)/Math.max(prev,1e-12)*5));const target=this.ready&&!learning?tailGain(p,this.roomTail[b],this.roomBase[b],fall,rise,this.roomAmount,this.protect):1;this.roomGains[b]+=(target-this.roomGains[b])*(target>this.roomGains[b]?.8:.15);roomSum+=-20*Math.log10(this.roomGains[b]);}this.roomCursor=(this.roomCursor+1)%6;this.roomReduction=roomSum/8;
   this.bands.fill(0);this.noiseBands.fill(0);
   for(let k=0;k<=n/2;k++){
    const p=this.power[k];if(this.adapted)this.noise[k]=updateNoise(this.baseNoise[k],this.noise[k],p,this.quietFrames,this.rate,this.h);
    const noise=this.noise[k],ratio=p/Math.max(noise,1e-12),hz=k*this.rate/n;
    const target=this.ready&&!learning&&this.strength>0&&noise>1e-12?spectralGain(ratio,this.strength,this.protect,this.guides[this.binBands[k]],this.activity,hz):1;
-   const bounded=this.hybrid?Math.max(10**(-2/20),target):target;
+   const combined=target*this.roomGains[this.binBands[k]];
+   const bounded=this.hybrid?Math.max(10**(-2/20),combined):Math.max(.22,combined);
    const old=this.gains[k],g=old+(bounded-old)*(bounded>old?.7:.09);this.gains[k]=g;
    const band=hz<400?0:hz<1800?1:hz<5000?2:hz<12000?3:-1;if(band>=0){this.bands[band]+=p*g*g;this.noiseBands[band]+=noise*g*g}
    this.r[k]*=g;this.i[k]*=g;if(k>0&&k<n/2){this.r[n-k]*=g;this.i[n-k]*=g}
