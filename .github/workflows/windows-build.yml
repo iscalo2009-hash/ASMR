@@ -45,7 +45,9 @@ jobs:
           workspaces: src-tauri
       - name: Bundle optional neural GPU runtime
         shell: pwsh
-        run: ./tools/bundle-neural-gpu.ps1
+        run: |
+          try { ./tools/bundle-neural-gpu.ps1; if ($LASTEXITCODE -ne 0) { throw 'GPU bundle failed' } }
+          catch { Write-Output "::warning::Optional neural GPU unavailable: $_"; if (Test-Path public/models/gpu) { Remove-Item public/models/gpu -Recurse -Force }; $global:LASTEXITCODE = 0 }
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -54,8 +56,10 @@ jobs:
         run: |
           if ((Get-FileHash dist/models/restoration.tar.gz).Hash -ne 'C94D91F70911001C946E0FABB4AA9ADC37045F45A03B56008CB0C8244CB63616') { throw 'Invalid DeepFilterNet3 weights' }
           if (!(Get-ChildItem dist/assets/df_bg-*.wasm)) { throw 'Missing DeepFilterNet3 CPU runtime' }
-          if (!(Test-Path dist/models/gpu/ort-wasm-simd-threaded.jsep.wasm)) { throw 'Missing GPU runtime' }
-          if ((Get-FileHash dist/models/gpu/denoiser_model.onnx).Hash -ne 'FE5EB64FA2E4154C83F8E4935E82871C850C154387EE892E0AB65FE179E7D8C9') { throw 'Invalid GPU ONNX model' }
+          if (Test-Path dist/models/gpu) {
+            if (!(Test-Path dist/models/gpu/ort-wasm-simd-threaded.jsep.wasm)) { throw 'Missing GPU runtime' }
+            if ((Get-FileHash dist/models/gpu/denoiser_model.onnx).Hash -ne 'FE5EB64FA2E4154C83F8E4935E82871C850C154387EE892E0AB65FE179E7D8C9') { throw 'Invalid GPU ONNX model' }
+          } else { Write-Output '::warning::CPU-only neural installer; GPU bundle unavailable' }
           if (!(Test-Path dist/acoustics/KEMAR-NearField.hrf)) { throw 'Missing bundled KEMAR' }
           if (!(Get-ChildItem dist -Recurse -Filter '*.wasm')) { throw 'Missing neural WASM' }
       - run: npm run tauri icon app-icon.svg
