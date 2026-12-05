@@ -152,3 +152,6 @@ pub async fn offline_finish(state:State<'_,OfflineRecorder>,token:String,backend
 pub fn offline_abort(state:State<'_,OfflineRecorder>,token:String)->R<()>{
  let mut lock=state.0.lock().map_err(err)?;if lock.as_ref().map(|s|s.token.as_str())==Some(token.as_str()){let s=lock.take().unwrap();fs::remove_dir_all(s.dir).map_err(err)?}Ok(())
 }
+
+#[path="projects.rs"]
+pub mod projects;
