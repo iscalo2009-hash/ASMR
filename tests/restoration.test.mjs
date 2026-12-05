@@ -30,7 +30,7 @@ test('bundled CPU model preserves the measured three-frame alignment',async()=>{
 
 test('aligned voice and stationary residual reconstruct the delayed input across render blocks',()=>{
   let Processor;
-  vm.runInNewContext(fs.readFileSync(new URL('../public/restoration-worklet.js',import.meta.url),'utf8').replace(/^import .*;\n/,''),{
+  vm.runInNewContext(fs.readFileSync(new URL('../public/restoration-worklet.js',import.meta.url),'utf8').replace(/^import [^\r\n]*;\r?\n/,''),{
     detailTarget,
     AudioWorkletProcessor:class {port={postMessage(){}};},
     registerProcessor:(_,ctor)=>{Processor=ctor}
