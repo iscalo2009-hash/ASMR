@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm test
       - uses: actions/setup-python@v5
@@ -48,11 +49,24 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-workspace-crates: true
+      - uses: actions/cache/restore@v4
+        id: gpupack
+        with:
+          path: public/models/gpu
+          key: neural-gpu-ort122-${{ hashFiles('tools/bundle-neural-gpu.ps1') }}
       - name: Bundle optional neural GPU runtime
+        if: steps.gpupack.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           try { ./tools/bundle-neural-gpu.ps1; if ($LASTEXITCODE -ne 0) { throw 'GPU bundle failed' } }
           catch { Write-Output "::warning::Optional neural GPU unavailable: $_"; if (Test-Path public/models/gpu) { Remove-Item public/models/gpu -Recurse -Force }; $global:LASTEXITCODE = 0 }
+      - name: Save GPU cache
+        if: steps.gpupack.outputs.cache-hit != 'true' && hashFiles('public/models/gpu/denoiser_model.onnx') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: public/models/gpu
+          key: neural-gpu-ort122-${{ hashFiles('tools/bundle-neural-gpu.ps1') }}
       - uses: actions/cache/restore@v4
         id: soundpack
         with:
@@ -89,7 +103,12 @@ jobs:
           if (!(Get-ChildItem dist -Recurse -Filter '*.wasm')) { throw 'Missing neural WASM' }
       - run: npm run tauri icon app-icon.svg
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build
+      - name: Build Windows installer using existing dist
+        shell: pwsh
+        run: |
+          '{"build":{"beforeBuildCommand":null}}' | Set-Content -Encoding utf8 ci-build.json
+          npm run tauri build -- --config ci-build.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: ASMR-Creator-Windows
@@ -108,13 +127,13 @@ jobs:
           if (!$setup) { throw 'Installer missing' }
           $out = 'release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item $setup.FullName "$out/ASMR-Creator-1.0.0-Windows-x64-Setup.exe"
-          $hash = (Get-FileHash "$out/ASMR-Creator-1.0.0-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
-          "$hash  ASMR-Creator-1.0.0-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
+          Copy-Item $setup.FullName "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe"
+          $hash = (Get-FileHash "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe" -Algorithm SHA256).Hash
+          "$hash  ASMR-Creator-1.0.1-Windows-x64-Setup.exe" | Set-Content "$out/SHA256.txt"
           $count = 0
           if (Test-Path dist/sounds/recorded/manifest.json) { $count = @(Get-Content dist/sounds/recorded/manifest.json -Raw | ConvertFrom-Json).Count }
           $gpu = Test-Path dist/models/gpu/denoiser_model.onnx
           $notes = "Windows release candidate. Real recorded clips bundled: $count. Neural GPU model bundled: $gpu (physical GPU validation pending). CPU model and KEMAR required. Unsigned installer; validate audio and long recordings on target hardware."
-          $tag = "v1.0.0-rc.${{ github.run_number }}"
-          gh release create $tag "$out/ASMR-Creator-1.0.0-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.0.0 RC ${{ github.run_number }}" --notes $notes --prerelease
+          $tag = "v1.0.1-rc.${{ github.run_number }}"
+          gh release create $tag "$out/ASMR-Creator-1.0.1-Windows-x64-Setup.exe" "$out/SHA256.txt" --target "${{ github.sha }}" --title "ASMR Creator 1.0.1 RC ${{ github.run_number }}" --notes $notes --prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
