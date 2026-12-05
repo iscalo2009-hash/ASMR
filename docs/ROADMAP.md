@@ -35,3 +35,6 @@ Native Tauri disk writer, synchronous two-bus capture at context rate, PCM24 WAV
 
 ## 0.9
 Neural guidance now operates in eight bands rather than one scalar. Protected activity, stable-pause noise adaptation, profiles and diagnostics. No new neural model or trained ASMR classifier; evaluate real recordings before stronger enhancement. Editor and library roadmap unchanged.
+
+## Editor de sesiones (primera fase)
+Historial local y recuperación de bloques comunes completos mediante copia nueva, sin sobrescribir archivos originales. Editor no destructivo de voz original o mezcla binaural (pistas alternativas, no stems separados). Versiones JSON atómicas con autoguardado por acción, deshacer/rehacer durante la sesión, división, eliminación de intervalos, duplicación, reordenación, ganancia y fundidos, reproducción por bloques, picos de audio reales y exportación PCM24. El zoom amplía las ondas de resumen, no ofrece aún resolución por muestra. Los movimientos y marcas guardados se recargan; el historial de automatización se limita a 32 MB al abrir. Próximo: captura de stems reales, importación persistente, pausas/retomas, edición espacial y teleprompter. GPU neuronal opcional: una incidencia de empaquetado de licencia no debe bloquear el instalador CPU.
