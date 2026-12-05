@@ -9,6 +9,6 @@ public final class AutoProfile {
  }
  public static Enhancer.Config choose(Levels levels,double rms,double peak,boolean stereo){
   Enhancer.Config c=new Enhancer.Config();c.automatic=true;c.quietDb=levels.percentile(.10);c.typicalDb=levels.percentile(.50);c.activeDb=levels.percentile(.85);
-  c.target=-29;c.maxGain=Enhancer.clamp(c.target-c.typicalDb+4,8,29);c.noiseDb=c.activeDb-c.quietDb>18?1.5:.75;c.width=.9;c.motion=.85;c.near=.9;c.mode=stereo?3:0;return c;
+  c.target=rms>-32?-27:-29;c.maxGain=Enhancer.clamp(c.target-c.typicalDb+4,6,rms>-32?14:29);c.noiseDb=rms>-32?.65:c.activeDb-c.quietDb>18?1.5:.75;c.width=.9;c.motion=.85;c.near=.9;c.mode=stereo?3:0;return c;
  }
 }
