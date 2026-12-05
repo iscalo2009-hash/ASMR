@@ -16,3 +16,6 @@ Los archivos de release incluyen SHA256.txt para comprobar la integridad del ins
 
 ## Tutorial y novedades
 El botón Ayuda · tutoriales abre una guía de nueve pasos con resaltado de controles, tareas de práctica y temas individuales. La bienvenida es opcional y se recuerda por versión en almacenamiento local. No activa automáticamente micrófono ni grabación. La guía se oculta durante la captura.
+
+## 1.0.1 · audio y facilidad de uso
+Ajustes en barra superior: micrófono, ganancia de entrada, compensación de energía binaural conjunta (preserva diferencia L/R), ganancia espacial de voz y volumen de monitor. Modo Natural predeterminado, sin supresión de ruido; Restaurada activa DSP/IA. La grabación cruda no cambia por ajustes de entrada. Texturas de 45 s construidas localmente a partir de muestras CC0 de un mismo material, orden y cadencia variados, con fundidos; no son grabaciones continuas originales. Galería activa sonidos con un botón y muestra volumen/detener/mover. Muestras sueltas en filtro aparte.
