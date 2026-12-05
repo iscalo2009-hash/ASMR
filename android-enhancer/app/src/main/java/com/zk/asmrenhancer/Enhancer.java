@@ -9,7 +9,7 @@ public final class Enhancer {
  public static class Config {
   public double target=-27, maxGain=30, noiseDb=2, width=.8, motion=.65, near=.8;
   public double quietDb=-62,typicalDb=-52,activeDb=-36;public boolean automatic=false;
-  public int mode=0; // 0 adaptive, 1 stationary, 2 left/right slow, 3 original stereo
+  public SpatialDirector.Plan plan; public int mode=0; // 0 adaptive, 1 stationary, 2 left/right slow, 3 original stereo
  }
  public static final class Bank {
   final float[][][] taps;
@@ -64,7 +64,7 @@ public final class Enhancer {
    phase+=dt*(.14+.10*motion)*(active?.55:1.0);
    double desired=Math.sin(phase)*75*motion*cfg.width;
    if(cfg.automatic){sceneAge+=dt;quietTime=active?0:quietTime+dt;if(sceneAge>sceneHold&&(quietTime>.28||sceneAge>sceneHold+9)){scene++;double[] route={-64,-64,0,64,64,0,-75,0,75,0};sceneTarget=route[scene%route.length];sceneAge=0;sceneHold=6+(scene*7%9);}desired=sceneTarget;double targetNear=.92-.23*clamp((inputDb-cfg.activeDb)/13,0,1);proximity+=(1-Math.exp(-dt/2.2))*(targetNear-proximity);}
-   if(cfg.mode==1||cfg.mode==3)desired=0;
+   if(cfg.automatic&&cfg.plan!=null){double t=blocks*H/(double)rate;desired=cfg.plan.angle(t);proximity=cfg.plan.proximity(t);}if(cfg.mode==1||cfg.mode==3)desired=0;
    pan+=(1-Math.exp(-dt/(cfg.automatic?1.35:.55)))*(desired-pan);position=pan;
    Arrays.fill(re,0);Arrays.fill(im,0);
    for(int k=0;k<H;k++){re[k]=prev[k]*win[k];re[k+H]=mid[k]*win[k+H];}
