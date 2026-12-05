@@ -48,6 +48,22 @@ jobs:
         run: |
           try { ./tools/bundle-neural-gpu.ps1; if ($LASTEXITCODE -ne 0) { throw 'GPU bundle failed' } }
           catch { Write-Output "::warning::Optional neural GPU unavailable: $_"; if (Test-Path public/models/gpu) { Remove-Item public/models/gpu -Recurse -Force }; $global:LASTEXITCODE = 0 }
+      - uses: actions/cache@v4
+        id: soundpack
+        with:
+          path: public/sounds/recorded
+          key: foley-20735877-${{ hashFiles('tools/foley-selection.json', 'tools/bundle-sounds.py') }}
+      - name: Bundle CC0 recordings (optional)
+        if: steps.soundpack.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          try {
+            curl.exe --fail --location --retry 2 --max-time 600 'https://zenodo.org/records/20735877/files/FoleySet.zip?download=1' -o foley.zip
+            if ($LASTEXITCODE -ne 0) { throw 'FoleySet download failed' }
+            python tools/bundle-sounds.py foley.zip public/sounds/recorded
+            if ($LASTEXITCODE -ne 0) { throw 'FoleySet extraction failed' }
+          } catch { Write-Output "::warning::Recorded sound pack unavailable: $_"; if (Test-Path public/sounds/recorded) { Remove-Item public/sounds/recorded -Recurse -Force }; $global:LASTEXITCODE = 0 }
+          finally { if (Test-Path foley.zip) { Remove-Item foley.zip -Force } }
       - run: npm ci
       - run: npm test
       - run: npm run build
