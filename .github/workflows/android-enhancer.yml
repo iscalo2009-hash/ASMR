@@ -21,10 +21,11 @@ jobs:
       - name: DSP regression tests
         run: |
           mkdir -p /tmp/asmr-test
-          javac -d /tmp/asmr-test android-enhancer/app/src/main/java/com/zk/asmrenhancer/Enhancer.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/AutoProfile.java android-enhancer/tests/EngineTest.java android-enhancer/tests/AutoProfileTest.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/SpatialDirector.java android-enhancer/tests/SpatialDirectorTest.java
+          javac -d /tmp/asmr-test android-enhancer/app/src/main/java/com/zk/asmrenhancer/Enhancer.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/AutoProfile.java android-enhancer/tests/EngineTest.java android-enhancer/tests/AutoProfileTest.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/SpatialDirector.java android-enhancer/tests/SpatialDirectorTest.java android-enhancer/app/src/main/java/com/zk/asmrenhancer/ComfortPlan.java android-enhancer/tests/ComfortPlanTest.java
           java -cp /tmp/asmr-test com.zk.asmrenhancer.EngineTest
           java -cp /tmp/asmr-test com.zk.asmrenhancer.AutoProfileTest
           java -cp /tmp/asmr-test com.zk.asmrenhancer.SpatialDirectorTest
+          java -cp /tmp/asmr-test com.zk.asmrenhancer.ComfortPlanTest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -57,10 +58,10 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p release
-          cp android-enhancer/app/build/outputs/apk/debug/app-debug.apk release/ASMR-Enhancer-Android-1.2.apk
-          unzip -l release/ASMR-Enhancer-Android-1.2.apk | grep 'assets/kemar.bin'
+          cp android-enhancer/app/build/outputs/apk/debug/app-debug.apk release/ASMR-Enhancer-Android-1.3.apk
+          unzip -l release/ASMR-Enhancer-Android-1.3.apk | grep 'assets/kemar.bin'
           cd release
-          sha256sum ASMR-Enhancer-Android-1.2.apk > SHA256-Android.txt
+          sha256sum ASMR-Enhancer-Android-1.3.apk > SHA256-Android.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ASMR-Enhancer-Android-APK
@@ -70,4 +71,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-v1.2-rc.${{ github.run_number }}" release/* --target "${{ github.sha }}" --title "ASMR Enhancer Android 1.2 Spatial Auto RC ${{ github.run_number }}" --notes "One-tap automatic restoration and measured KEMAR spatialization; no editor. Debug-signed APK; real-device listening and long render performance pending. No user audio included." --prerelease
+          gh release create "android-v1.3-rc.${{ github.run_number }}" release/* --target "${{ github.sha }}" --title "ASMR Enhancer Android 1.3 Comfort Auto RC ${{ github.run_number }}" --notes "One-tap automatic restoration and measured KEMAR spatialization; no editor. Debug-signed APK; real-device listening and long render performance pending. No user audio included." --prerelease
