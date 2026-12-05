@@ -8,6 +8,7 @@ fn err(e:impl std::fmt::Display)->String{e.to_string()}
 type R<T>=Result<T,String>;
 #[derive(Default)]
 pub struct Recorder(pub Mutex<Option<Session>>);
+impl Recorder{pub fn busy(&self)->bool{self.0.lock().map(|s|s.is_some()).unwrap_or(true)}}
 pub struct Session{ id:String,dir:PathBuf,rate:u32,frames:u64,seq:u64 }
 #[derive(Serialize)]
 pub struct RecordingInfo{id:String,path:String,rate:u32,frames:u64,seconds:f64,segments:u64}
@@ -119,6 +120,7 @@ pub async fn recording_master(app:tauri::AppHandle,id:String,profile:String)->R<
 #[cfg(test)] #[test] fn mastering_keeps_stereo_ratio_and_peak(){let gain=master_gain(0.95,0.1,-22.);assert!(0.95*gain<=10f64.powf(-2./20.)+1e-12);let mut l=[0;3];let mut r=[0;3];write24(0.4*gain,&mut l);write24(-0.2*gain,&mut r);assert!((read24(&l)+2.*read24(&r)).abs()<4./8388608.);assert_eq!(master_gain(0.,0.,-24.),1.);assert!(master_gain(0.01,0.001,-22.)<=10f64.powf(3./20.));}
 
 #[derive(Default)]pub struct OfflineRecorder(Mutex<Option<OfflineSession>>);
+impl OfflineRecorder{pub fn busy(&self)->bool{self.0.lock().map(|s|s.is_some()).unwrap_or(true)}}
 struct OfflineSession{token:String,dir:PathBuf,final_dir:PathBuf,frames:u64,written:u64,channels:u16,metadata:serde_json::Value}
 fn finished_voice(app:&tauri::AppHandle,id:&str)->R<(PathBuf,u64)>{
  if !safe_id(id){return Err("Identificador inválido".into())}let dir=base(app)?.join(id);
