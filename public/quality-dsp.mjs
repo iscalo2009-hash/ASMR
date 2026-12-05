@@ -1,4 +1,4 @@
-export function qualityTargets(bands,noise,amount,protection,neuralFactor){
+export function qualityTargets(bands,noise,amount,protection,neuralFactor,tone='neutral'){
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  if(!bands.every(Number.isFinite)||!noise.every(Number.isFinite))return [0,0,0];
  const q=clamp(amount,0,1),p=clamp(protection,0,1),eps=1e-12;
@@ -11,5 +11,6 @@ export function qualityTargets(bands,noise,amount,protection,neuralFactor){
  const deess=-q*clamp((excess+4)/5,0,1)*3;
  const clarity=q*highSNR*(1-.65*clamp((neuralFactor-1)/.65,0,1))*(1-.45*p)*clamp((-excess-5)/8,0,1)*2;
  const low=-q*clamp((mud-2)/8,0,1)*1.5;
- return [low,clarity,deess];
+ const presence=tone==='close'?q*.8*highSNR:tone==='soft'?-q*.6:0;
+ return [low,clamp(clarity+presence,-1,2),deess];
 }
