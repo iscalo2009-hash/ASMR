@@ -112,3 +112,43 @@ pub async fn recording_master(app:tauri::AppHandle,id:String,profile:String)->R<
  })();if result.is_err(){let _=fs::remove_dir_all(&out);}result
 }
 #[cfg(test)] #[test] fn mastering_keeps_stereo_ratio_and_peak(){let gain=master_gain(0.95,0.1,-22.);assert!(0.95*gain<=10f64.powf(-2./20.)+1e-12);let mut l=[0;3];let mut r=[0;3];write24(0.4*gain,&mut l);write24(-0.2*gain,&mut r);assert!((read24(&l)+2.*read24(&r)).abs()<4./8388608.);assert_eq!(master_gain(0.,0.,-24.),1.);assert!(master_gain(0.01,0.001,-22.)<=10f64.powf(3./20.));}
+
+#[derive(Default)]pub struct OfflineRecorder(Mutex<Option<OfflineSession>>);
+struct OfflineSession{token:String,dir:PathBuf,final_dir:PathBuf,frames:u64,written:u64,metadata:serde_json::Value}
+fn finished_voice(app:&tauri::AppHandle,id:&str)->R<(PathBuf,u64)>{
+ if !safe_id(id){return Err("Identificador inválido".into())}let dir=base(app)?.join(id);
+ let m:serde_json::Value=serde_json::from_slice(&fs::read(dir.join("session.json")).map_err(err)?).map_err(err)?;
+ if m["state"]!="finished"||m["rate"].as_u64()!=Some(48000){return Err("Se requiere sesión finalizada a 48 kHz".into())}
+ Ok((dir,m["frames"].as_u64().ok_or("Duración ausente")?))
+}
+#[tauri::command]
+pub async fn recording_voice_read(app:tauri::AppHandle,id:String,offset:u64,count:u64)->R<String>{
+ let (dir,total)=finished_voice(&app,&id)?;if count==0||count>96000||offset>total||count>total-offset{return Err("Rango inválido".into())}
+ let limit=48000*SEG_SECONDS;let mut out=vec![0u8;count as usize*3];let mut at=offset;
+ while at<offset+count{let seg=at/limit;let n=(total-seg*limit).min(limit);let bytes=n*3;let mut file=File::open(dir.join(format!("voz-{:04}.wav",seg+1))).map_err(err)?;let mut h=[0u8;44];file.read_exact(&mut h).map_err(err)?;
+ if h!=header(48000,1,bytes as u32)||file.metadata().map_err(err)?.len()!=44+bytes+bytes%2{return Err("WAV de origen inválido".into())}
+ let take=(offset+count-at).min(limit-at%limit);file.seek(SeekFrom::Start(44+at%limit*3)).map_err(err)?;let i=((at-offset)*3) as usize;file.read_exact(&mut out[i..i+(take*3) as usize]).map_err(err)?;at+=take;}
+ Ok(STANDARD.encode(out))
+}
+#[tauri::command]
+pub fn offline_start(app:tauri::AppHandle,state:State<'_,OfflineRecorder>,id:String,frames:u64,start:u64,limit:u32,amount:f64,protect:f64)->R<String>{
+ let (dir,total)=finished_voice(&app,&id)?;if frames==0||start>total||frames>total-start||![6,12].contains(&limit)||!amount.is_finite()||!(0.0..=1.0).contains(&amount)||!protect.is_finite()||!(0.0..=1.0).contains(&protect){return Err("Parámetros inválidos".into())}
+ let mut lock=state.0.lock().map_err(err)?;if lock.is_some(){return Err("Ya hay una restauración activa".into())}
+ let token=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos().to_string();let final_dir=dir.join(format!("voz-ia-{}",token));let temp=dir.join(format!("voz-ia-{}.partial",token));fs::create_dir(&temp).map_err(err)?;
+ *lock=Some(OfflineSession{token:token.clone(),dir:temp,final_dir,frames,written:0,metadata:serde_json::json!({"model":"DeepFilterNet3 official","limitDb":limit,"amount":amount,"protection":protect,"sourceStart":start,"frames":frames,"rate":48000,"format":"PCM24 mono"})});Ok(token)
+}
+#[tauri::command]
+pub async fn offline_append(state:State<'_,OfflineRecorder>,token:String,offset:u64,pcm:String)->R<()>{
+ if pcm.len()>400000{return Err("Bloque demasiado grande".into())}let data=STANDARD.decode(pcm).map_err(err)?;if data.is_empty()||data.len()%3!=0||data.len()>96000*3{return Err("PCM inválido".into())}
+ let mut lock=state.0.lock().map_err(err)?;let s=lock.as_mut().ok_or("No hay restauración")?;let frames=(data.len()/3) as u64;if s.token!=token||offset!=s.written||frames>s.frames-s.written{return Err("Secuencia incorrecta".into())}
+ let limit=48000*SEG_SECONDS;let mut pos=0;while pos<frames{let seg=s.written/limit;let n=(frames-pos).min(limit-s.written%limit);append_wav(&s.dir.join(format!("voz-restaurada-{:04}.wav",seg+1)),48000,1,&data[(pos*3)as usize..((pos+n)*3)as usize])?;pos+=n;s.written+=n;}Ok(())
+}
+#[tauri::command]
+pub async fn offline_finish(state:State<'_,OfflineRecorder>,token:String)->R<String>{
+ let mut lock=state.0.lock().map_err(err)?;let s=lock.as_ref().ok_or("No hay restauración")?;if s.token!=token||s.written!=s.frames{return Err("Restauración incompleta".into())}
+ fs::write(s.dir.join("restoration.json"),serde_json::to_vec_pretty(&s.metadata).map_err(err)?).map_err(err)?;fs::rename(&s.dir,&s.final_dir).map_err(err)?;let path=s.final_dir.to_string_lossy().into_owned();*lock=None;Ok(path)
+}
+#[tauri::command]
+pub fn offline_abort(state:State<'_,OfflineRecorder>,token:String)->R<()>{
+ let mut lock=state.0.lock().map_err(err)?;if lock.as_ref().map(|s|s.token.as_str())==Some(token.as_str()){let s=lock.take().unwrap();fs::remove_dir_all(s.dir).map_err(err)?}Ok(())
+}
