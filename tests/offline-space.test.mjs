@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {motionTrack,SpatialVoice} from '../src/offline-space.mjs';
+const pack={rate:48000,positions:new Float32Array([-.2,0,0,.2,0,0]),earIR(i,e){return Float32Array.from([i===e?1:.2,0,0,0])}};
+test('offline voice spatialization keeps channel direction and block continuity',()=>{const ev=[{id:'mic',time:0,position:[-.2,0,0],volume:1},{id:'mic',time:.3,position:[.2,0,0],volume:1}];const a=new SpatialVoice(pack,ev),b=new SpatialVoice(pack,ev);const x=new Float32Array(24000).fill(.1),whole=a.push(x),split=[...b.push(x.slice(0,1111)),...b.push(x.slice(1111))];assert.equal(whole.length,48000);assert.ok(whole.every((v,i)=>v===split[i]));assert.ok(whole[1000]>whole[1001]);assert.ok(whole[46000]<whole[46001]);});
+test('motion track rejects corrupt coordinates',()=>{assert.equal(motionTrack([{id:'mic',time:0,position:[NaN,0,0]}]).length,1);});
