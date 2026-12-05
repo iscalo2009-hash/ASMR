@@ -3,6 +3,9 @@ on:
   push:
     branches: [main, feature/asmr-neural-restoration, feature/asmr-hybrid-acoustics]
   workflow_dispatch:
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -13,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
+      - run: npm test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -48,7 +53,7 @@ jobs:
         run: |
           try { ./tools/bundle-neural-gpu.ps1; if ($LASTEXITCODE -ne 0) { throw 'GPU bundle failed' } }
           catch { Write-Output "::warning::Optional neural GPU unavailable: $_"; if (Test-Path public/models/gpu) { Remove-Item public/models/gpu -Recurse -Force }; $global:LASTEXITCODE = 0 }
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: soundpack
         with:
           path: public/sounds/recorded
@@ -58,14 +63,18 @@ jobs:
         shell: pwsh
         run: |
           try {
-            curl.exe --fail --location --retry 2 --max-time 600 'https://zenodo.org/records/20735877/files/FoleySet.zip?download=1' -o foley.zip
+            curl.exe --fail --location --retry 2 --max-time 1800 'https://zenodo.org/records/20735877/files/FoleySet.zip?download=1' -o foley.zip
             if ($LASTEXITCODE -ne 0) { throw 'FoleySet download failed' }
             python tools/bundle-sounds.py foley.zip public/sounds/recorded
             if ($LASTEXITCODE -ne 0) { throw 'FoleySet extraction failed' }
           } catch { Write-Output "::warning::Recorded sound pack unavailable: $_"; if (Test-Path public/sounds/recorded) { Remove-Item public/sounds/recorded -Recurse -Force }; $global:LASTEXITCODE = 0 }
           finally { if (Test-Path foley.zip) { Remove-Item foley.zip -Force } }
-      - run: npm ci
-      - run: npm test
+      - name: Save validated recordings cache immediately
+        if: steps.soundpack.outputs.cache-hit != 'true' && hashFiles('public/sounds/recorded/manifest.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: public/sounds/recorded
+          key: foley-20735877-${{ hashFiles('tools/foley-selection.json', 'tools/bundle-sounds.py') }}
       - run: npm run build
       - name: Verify bundled acoustic asset and neural WASM
         shell: pwsh
