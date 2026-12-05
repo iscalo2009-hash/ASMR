@@ -26,7 +26,7 @@ export async function runAutomatic(studio:Studio,selection:Selection,signal:Abor
   await invoke('auto_output_start',{token});const limiter=new LinkedLimiter(info.rate),BLOCK=48000;
   async function prepare(offset:number){check(signal);const count=Math.min(BLOCK,info.frames-offset);const samples=from64(await invoke<string>('auto_read',{token,offset,count}));if(samples.length!==count*2)throw Error('Lectura incompleta');const data=await prep.request({type:'shape',samples},signal,[samples.buffer]);return {offset,count,mid:data.mid as Float32Array,side:data.side as Float32Array}}
   let next=prepare(0);
-  for(let offset=0;offset<info.frames;){check(signal);const item=await next;const end=offset+item.count;const pending=end<info.frames?prepare(end):null; // CPU decode/shape next block overlaps GPU or CPU FIR.
+  for(let offset=0;offset<info.frames;){check(signal);const item=await next;const end=offset+item.count;const pending=end<info.frames?prepare(end):null;pending?.catch(()=>{}); // CPU decode/shape next block overlaps GPU or CPU FIR.
    let result:Float32Array;try{if(spatial){const p=spatial.plan(item.mid);p.raw=true;if(gpu){try{result=await gpu.render(p)}catch(e){gpu.close();gpu=null;mode='CPU FFT (fallback)';backend(mode);result=(await fir.request({type:'fir',plan:p},signal)).samples}}else result=(await fir.request({type:'fir',plan:p},signal)).samples;
     if(plan.narrowStereo)for(let i=0;i<item.count;i++){result[i*2]+=item.side[i]*.4;result[i*2+1]-=item.side[i]*.4;}
    }else{result=new Float32Array(item.count*2);for(let i=0;i<item.count;i++){result[i*2]=item.mid[i]+item.side[i];result[i*2+1]=item.mid[i]-item.side[i];}}
