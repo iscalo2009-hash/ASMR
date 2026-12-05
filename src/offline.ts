@@ -17,15 +17,15 @@ class OfflineWorker{
  });}
  close(){this.worker.terminate();}
 }
-export async function restoreVoice(info:RecordingInfo,start:number,end:number,limit:number,amount:number,protect:number,signal:AbortSignal,onProgress:(v:number)=>void,preview=false,space?:{pack:any,events:any[]}){
+export async function restoreVoice(info:RecordingInfo,start:number,end:number,limit:number,amount:number,protect:number,signal:AbortSignal,onProgress:(v:number)=>void,preview=false,space?:{pack:any,events:any[]},room=0){
  if(info.rate!==48000)throw Error('La restauración requiere grabaciones de 48 kHz');
  const a=Math.max(0,Math.round(start*info.rate)),b=Math.min(info.frames,Math.round(end*info.rate));if(b<=a)throw Error('Selección vacía');
  if(preview&&b-a>12*info.rate)throw Error('Escucha A/B de máximo 12 segundos');
  const spatial=space&&!preview?new SpatialVoice(space.pack,space.events):null;
  const w=new OfflineWorker();let token:string|undefined;let output=0;const dry=new Float32Array(preview?b-a:0),wet=new Float32Array(preview?b-a:0);
  try{
-  await w.request({type:'init',url:new URL(import.meta.env.BASE_URL+'models/restoration.tar.gz',location.href).href,limit,amount,protect},signal);
-  if(!preview)token=await invoke<string>('offline_start',{id:info.id,frames:b-a,start:a,limit,amount,protect,channels:spatial?2:1});
+  await w.request({type:'init',url:new URL(import.meta.env.BASE_URL+'models/restoration.tar.gz',location.href).href,limit,amount,protect,room},signal);
+  if(!preview)token=await invoke<string>('offline_start',{id:info.id,frames:b-a,start:a,limit,amount,protect,channels:spatial?2:1,room});
   async function accept(samples:Float32Array|undefined){if(!samples?.length)return;abortCheck(signal);if(output+samples.length>b-a)throw Error('Salida demasiado larga');if(preview)wet.set(samples,output);else {const rendered=spatial?spatial.push(samples):samples;for(let at=0;at<samples.length;at+=48000){const ch=spatial?2:1;await invoke('offline_append',{token,offset:output+at,pcm:encode(rendered.subarray(at*ch,Math.min(samples.length,at+48000)*ch))});}}output+=samples.length;}
   // Selection boundary starts a fresh recurrent state; full session does not reset between segments.
   for(let at=a;at<b;){abortCheck(signal);const count=Math.min(BLOCK,b-at),pcm=await invoke<string>('recording_voice_read',{id:info.id,offset:at,count});const x=decode(pcm);if(x.length!==count)throw Error('Lectura incompleta');if(preview)dry.set(x,at-a);await accept(await w.request({type:'push',samples:x},signal));at+=count;onProgress(Math.min(.99,(at-a)/(b-a)));}
