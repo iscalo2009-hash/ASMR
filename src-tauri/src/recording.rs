@@ -30,16 +30,21 @@ pub fn recording_start(app:tauri::AppHandle,state:State<Recorder>,rate:u32)->R<R
  fs::write(dir.join("session.json"),format!("{{\"rate\":{},\"segmentSeconds\":{},\"format\":\"PCM24\",\"state\":\"recording\"}}",rate,SEG_SECONDS)).map_err(err)?;
  let s=Session{id,dir,rate,frames:0,seq:0};let out=info(&s);*lock=Some(s);Ok(out)
 }
+#[derive(serde::Deserialize)]
+pub struct StemBlock{slot:u32,name:String,pcm:String}
+fn stem_write(dir:&Path,rate:u32,slot:u32,seg:u64,offset:u64,data:&[u8])->R<()>{let path=dir.join(format!("stem-{:02}-{:04}.wav",slot,seg+1));if !path.exists()&&offset>0{let bytes=offset*6;if bytes>u32::MAX as u64-37{return Err("Stem demasiado grande".into())}let mut f=OpenOptions::new().write(true).create_new(true).open(&path).map_err(err)?;f.write_all(&header(rate,2,bytes as u32)).map_err(err)?;f.set_len(44+bytes).map_err(err)?;f.sync_data().map_err(err)?;}append_wav(&path,rate,2,data)}
 #[tauri::command]
-pub async fn recording_append(state:State<'_, Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>)->R<u64>{
+pub async fn recording_append(state:State<'_, Recorder>,id:String,seq:u64,pcm:String,events:Vec<serde_json::Value>,stems:Option<Vec<StemBlock>>)->R<u64>{
  if pcm.len()>MAX_CHUNK*4/3+8||events.len()>10000{return Err("Bloque demasiado grande".into())}
  let bytes=STANDARD.decode(pcm).map_err(err)?;if bytes.len()%9!=0||bytes.len()>MAX_CHUNK{return Err("Bloque PCM inválido".into())}
  let mut lock=state.0.lock().map_err(err)?;let s=lock.as_mut().ok_or("No hay sesión")?;if s.id!=id||s.seq!=seq{return Err("Sesión o secuencia incorrecta".into())}
+ let mut decoded=Vec::new();let mut slots=std::collections::HashSet::new();for stem in stems.unwrap_or_default(){if stem.slot>=8||!slots.insert(stem.slot)||stem.name.len()>480||stem.pcm.len()>MAX_CHUNK*4/3+8{return Err("Stem inválido".into())}let pcm=STANDARD.decode(stem.pcm).map_err(err)?;if pcm.len()!=bytes.len()/9*6{return Err("Longitud de stem inválida".into())}let meta=s.dir.join(format!("stem-{:02}.json",stem.slot));if !meta.exists(){fs::write(&meta,serde_json::to_vec(&serde_json::json!({"slot":stem.slot,"name":stem.name,"startFrame":s.frames})).map_err(err)?).map_err(err)?;}decoded.push((stem.slot,pcm));}
  let limit=s.rate as u64*SEG_SECONDS;let mut at=0;
  while at<bytes.len()/9{let seg=s.frames/limit;let count=((limit-s.frames%limit) as usize).min(bytes.len()/9-at);let mut dry=Vec::with_capacity(count*3);let mut wet=Vec::with_capacity(count*6);
  for v in bytes[at*9..(at+count)*9].chunks_exact(9){dry.extend_from_slice(&v[..3]);wet.extend_from_slice(&v[3..])}
  append_wav(&s.dir.join(format!("voz-{:04}.wav",seg+1)),s.rate,1,&dry)?;
  append_wav(&s.dir.join(format!("binaural-{:04}.wav",seg+1)),s.rate,2,&wet)?;
+ for (slot,pcm) in &decoded{stem_write(&s.dir,s.rate,*slot,seg,s.frames%limit,&pcm[at*6..(at+count)*6])?;}
  s.frames+=count as u64;at+=count;
  }
  if !events.is_empty(){let mut j=OpenOptions::new().create(true).append(true).open(s.dir.join("automation.jsonl")).map_err(err)?;for e in events{serde_json::to_writer(&mut j,&e).map_err(err)?;j.write_all(b"\n").map_err(err)?}j.sync_data().map_err(err)?}
