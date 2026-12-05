@@ -131,11 +131,11 @@ pub async fn recording_voice_read(app:tauri::AppHandle,id:String,offset:u64,coun
  Ok(STANDARD.encode(out))
 }
 #[tauri::command]
-pub fn offline_start(app:tauri::AppHandle,state:State<'_,OfflineRecorder>,id:String,frames:u64,start:u64,limit:u32,amount:f64,protect:f64,channels:u16)->R<String>{
- let (dir,total)=finished_voice(&app,&id)?;if ![1,2].contains(&channels)||frames==0||start>total||frames>total-start||![6,12].contains(&limit)||!amount.is_finite()||!(0.0..=1.0).contains(&amount)||!protect.is_finite()||!(0.0..=1.0).contains(&protect){return Err("Parámetros inválidos".into())}
+pub fn offline_start(app:tauri::AppHandle,state:State<'_,OfflineRecorder>,id:String,frames:u64,start:u64,limit:u32,amount:f64,protect:f64,channels:u16,room:f64)->R<String>{
+ let (dir,total)=finished_voice(&app,&id)?;if !room.is_finite()||!(0.0..=1.0).contains(&room)||![1,2].contains(&channels)||frames==0||start>total||frames>total-start||![6,12].contains(&limit)||!amount.is_finite()||!(0.0..=1.0).contains(&amount)||!protect.is_finite()||!(0.0..=1.0).contains(&protect){return Err("Parámetros inválidos".into())}
  let mut lock=state.0.lock().map_err(err)?;if lock.is_some(){return Err("Ya hay una restauración activa".into())}
  let token=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos().to_string();let final_dir=dir.join(format!("voz-ia-{}",token));let temp=dir.join(format!("voz-ia-{}.partial",token));fs::create_dir(&temp).map_err(err)?;
- *lock=Some(OfflineSession{token:token.clone(),dir:temp,final_dir,frames,written:0,channels,metadata:serde_json::json!({"model":"DeepFilterNet3 official","limitDb":limit,"amount":amount,"protection":protect,"sourceStart":start,"frames":frames,"rate":48000,"format":"PCM24","channels":channels,"spatial":channels==2})});Ok(token)
+ *lock=Some(OfflineSession{token:token.clone(),dir:temp,final_dir,frames,written:0,channels,metadata:serde_json::json!({"model":"DeepFilterNet3 official","limitDb":limit,"amount":amount,"protection":protect,"sourceStart":start,"frames":frames,"rate":48000,"format":"PCM24","channels":channels,"spatial":channels==2,"roomPrediction":room})});Ok(token)
 }
 #[tauri::command]
 pub async fn offline_append(state:State<'_,OfflineRecorder>,token:String,offset:u64,pcm:String)->R<()>{
