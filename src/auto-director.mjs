@@ -30,7 +30,7 @@ export function autoPlan(info,seed=1){
 export function valueAt(a,t){const x=clamp(t*5,0,a.length-1),i=Math.floor(x);return a[i]+(a[Math.min(a.length-1,i+1)]-a[i])*(x-i)}
 export class AutoShape{
  constructor(plan){this.p=plan;this.at=0;this.hp=[0,0];this.last=[0,0];this.lo=[0,0];this.hi=[0,0];this.a=Math.exp(-2*Math.PI*42/plan.rate);this.b=1-Math.exp(-2*Math.PI*400/plan.rate);this.c=1-Math.exp(-2*Math.PI*6000/plan.rate);}
- push(stereo){const n=stereo.length/2,mid=new Float32Array(n),side=new Float32Array(n);let g=1,w=0,s=0;for(let i=0;i<n;i++,this.at++){if(i%32===0){const t=this.at/this.p.rate;g=gain(valueAt(this.p.gainDb,t));w=gain(valueAt(this.p.warmth,t))-1;s=1-gain(-valueAt(this.p.soften,t))}const out=[];for(let c=0;c<2;c++){const x=stereo[i*2+c],h=x-this.last[c]+this.a*this.hp[c];this.last[c]=x;this.hp[c]=h;this.lo[c]+=this.b*(h-this.lo[c]);this.hi[c]+=this.c*(h-this.hi[c]);out[c]=(h+w*this.lo[c]-s*(h-this.hi[c]))*g;}mid[i]=(out[0]+out[1])*.5;side[i]=(out[0]-out[1])*.5;}return {mid,side}}
+ push(stereo){const n=stereo.length/2,mid=new Float32Array(n),side=new Float32Array(n);let g=1,w=0,s=0;for(let i=0;i<n;i++,this.at++){if(i%32===0){const t=this.at/this.p.rate;g=gain(valueAt(this.p.gainDb,t));w=gain(valueAt(this.p.warmth,t))-1;s=1-gain(-valueAt(this.p.soften,t))}const out=this.out??(this.out=[0,0]);for(let c=0;c<2;c++){const x=stereo[i*2+c],h=x-this.last[c]+this.a*this.hp[c];this.last[c]=x;this.hp[c]=h;this.lo[c]+=this.b*(h-this.lo[c]);this.hi[c]+=this.c*(h-this.hi[c]);out[c]=(h+w*this.lo[c]-s*(h-this.hi[c]))*g;}mid[i]=(out[0]+out[1])*.5;side[i]=(out[0]-out[1])*.5;}return {mid,side}}
 }
 export class LinkedLimiter{
  constructor(rate){this.g=1;this.release=1-Math.exp(-1/(rate*.18))}
