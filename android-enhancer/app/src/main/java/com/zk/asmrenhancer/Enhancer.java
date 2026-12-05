@@ -36,13 +36,16 @@ public final class Enhancer {
  public static final class Processor {
   final int rate;final Config cfg;final FFT fft=new FFT();final double[][][] hr=new double[18][2][N],hi=new double[18][2][N];
   final double[] prev=new double[H],prevSide=new double[H],win=new double[2*H],re=new double[N],im=new double[N],tr=new double[N],ti=new double[N],floor=new double[N/2+1],mask=new double[N/2+1];
-  final double[] toneGain=new double[N/2+1];
+  final double[] toneGain=new double[N/2+1],highCurve=new double[N/2+1],lowCurve=new double[N/2+1];
+  final boolean fast; final double[] lr=new double[N/2+1],li=new double[N/2+1];
   final double[][] ola=new double[2][N],out=new double[2][H];
   double slowRms=.002,quiet=.0005,amp=1,limit=1,phase=0,pan=0,hp=0,last=0;long blocks=0;final boolean stereo;double sceneAge=0,sceneTarget=0,sceneHold=7,quietTime=0,proximity=.82;int scene=0;
   public double inputDb=-100,outputDb=-100,position=0;
-  public Processor(Bank bank,int rate,Config c,boolean stereo){
+  public Processor(Bank bank,int rate,Config c,boolean stereo){this(bank,rate,c,stereo,true);}
+  Processor(Bank bank,int rate,Config c,boolean stereo,boolean fast){this.fast=fast;
    if(rate<16000||rate>96000)throw new IllegalArgumentException("Frecuencia no admitida");this.rate=rate;cfg=c;this.stereo=stereo;
    for(int i=0;i<win.length;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/win.length);
+   for(int k=0;k<=N/2;k++){double hz=k*rate/(double)N;highCurve[k]=hz*hz/(hz*hz+36000000);lowCurve[k]=160000/(hz*hz+160000);}
    Arrays.fill(mask,1);if(c.automatic){quiet=gain(c.quietDb);slowRms=gain(c.activeDb);amp=clamp(gain(c.target-c.activeDb),1,gain(c.maxGain));}
    for(int j=0;j<18;j++)for(int e=0;e<2;e++){float[] v=bank.taps[j][e];double ratio=rate/48000.0;int len=Math.min(N-2*H+1,(int)Math.ceil(v.length*ratio));
     for(int k=0;k<len;k++){double t=k/ratio;int a=Math.min(v.length-1,(int)t);double frac=t-a;hr[j][e][k]=v[a]*(1-frac)+v[Math.min(v.length-1,a+1)]*frac;}
@@ -71,17 +74,44 @@ public final class Enhancer {
    Arrays.fill(re,0);Arrays.fill(im,0);
    for(int k=0;k<H;k++){re[k]=prev[k]*win[k];re[k+H]=mid[k]*win[k+H];}
    fft.run(re,im,false);
+   double protect=peak>rms*7?.55:1, min=gain(-cfg.noiseDb*protect);
    for(int k=0;k<=N/2;k++){
     double power=re[k]*re[k]+im[k]*im[k],p=Math.max(1e-12,power);
     if(blocks==0)floor[k]=p*.1;
     else {double alpha=p<floor[k]?.08:active?.00003:.003;floor[k]+=alpha*(p-floor[k]);}
-    double protect=peak>rms*7?.55:1;
-    double min=gain(-cfg.noiseDb*protect),target=Math.max(min,Math.sqrt(Math.max(0,1-.8*floor[k]/p)));
+    double target=Math.max(min,Math.sqrt(Math.max(0,1-.8*floor[k]/p)));
     if(cfg.noiseDb<=0)target=1;mask[k]+=(target-mask[k])*.2;
    }
    double u=clamp((pan+80)/20,0,8),f=u-Math.floor(u);int j=(int)Math.floor(u),j2=Math.min(8,j+1);
    double near=clamp(cfg.automatic?proximity:cfg.near,0,1),spatial=cfg.mode==3?0:1;double extra=cfg.comfort!=null&&spatial>0?cfg.comfort.near(at)*near:0;double soften=cfg.comfort==null?0:cfg.comfort.soften(at),warm=cfg.comfort==null?0:cfg.comfort.warm(at);
-   for(int bin=0;bin<=N/2;bin++){double hz=bin*rate/(double)N,high=hz*hz/(hz*hz+36000000),low=160000/(hz*hz+160000);toneGain[bin]=gain(warm*low-soften*high);}
+   for(int bin=0;bin<=N/2;bin++)toneGain[bin]=(warm==0&&soften==0)?1:gain(warm*lowCurve[bin]-soften*highCurve[bin]);
+   if(fast){
+    // For a real signal, negative frequency bins are conjugates. Pack two
+    // Hermitian spectra L + iR into one complex IFFT; real and imaginary
+    // outputs are exactly the two real time-domain channels.
+    double w0=(1-f)*near,w1=f*near,w2=(1-f)*(1-near),w3=f*(1-near);
+    for(int e=0;e<2;e++){
+     double ear=ComfortPlan.earGain(pan,extra,e);
+     double[] a0=hr[j][e],a1=hr[j2][e],a2=hr[9+j][e],a3=hr[9+j2][e];
+     double[] b0=hi[j][e],b1=hi[j2][e],b2=hi[9+j][e],b3=hi[9+j2][e];
+     for(int k=0;k<=N/2;k++){
+      double g=mask[k]*amp*toneGain[k]*ear;
+      double ar=(a0[k]*w0+a1[k]*w1+a2[k]*w2+a3[k]*w3)*spatial+1-spatial;
+      double ai=(b0[k]*w0+b1[k]*w1+b2[k]*w2+b3[k]*w3)*spatial;
+      double xr=(re[k]*ar-im[k]*ai)*g,xi=(re[k]*ai+im[k]*ar)*g;
+      if(k==0||k==N/2)xi=0;
+      if(e==0){lr[k]=xr;li[k]=xi;}
+      else{tr[k]=lr[k]-xi;ti[k]=li[k]+xr;if(k>0&&k<N/2){tr[N-k]=lr[k]+xi;ti[N-k]=-li[k]+xr;}}
+     }
+    }
+    fft.run(tr,ti,true);
+    for(int e=0;e<2;e++){
+     double[] time=e==0?tr:ti;
+     for(int k=0;k<N;k++)ola[e][k]+=time[k];
+     for(int k=0;k<H;k++){double sideExtra=stereo?prevSide[k]*amp*(cfg.mode==3?1:.40)*(e==0?1:-1):0;out[e][k]=ola[e][k]+sideExtra;}
+     System.arraycopy(ola[e],H,ola[e],0,N-H);Arrays.fill(ola[e],N-H,N,0);
+    }
+   }else{
    for(int e=0;e<2;e++){
     double ear=ComfortPlan.earGain(pan,extra,e);
     for(int k=0;k<N;k++){int bin=k<=N/2?k:N-k;double g=mask[bin]*amp*toneGain[bin]*ear;
@@ -93,6 +123,7 @@ public final class Enhancer {
     fft.run(tr,ti,true);for(int k=0;k<N;k++)ola[e][k]+=tr[k];
     for(int k=0;k<H;k++){double sideExtra=stereo?prevSide[k]*amp*(cfg.mode==3?1:.40)*(e==0?1:-1):0;out[e][k]=ola[e][k]+sideExtra;}
     System.arraycopy(ola[e],H,ola[e],0,N-H);Arrays.fill(ola[e],N-H,N,0);
+   }
    }
    double p=0;for(int e=0;e<2;e++)for(int k=0;k<H;k++)p=Math.max(p,Math.abs(out[e][k]));double ceiling=cfg.comfort!=null?.707946:.794328;double needed=Math.min(1,ceiling/Math.max(1e-9,p));limit=needed<limit?needed:Math.min(needed,limit+(1-Math.exp(-dt/.18))*(1-limit));double energy=0;
    for(int e=0;e<2;e++)for(int k=0;k<H;k++){out[e][k]=clamp(out[e][k]*limit,-.794328,.794328);energy+=out[e][k]*out[e][k];}
