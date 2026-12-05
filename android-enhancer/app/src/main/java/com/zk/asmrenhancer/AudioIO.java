@@ -34,14 +34,14 @@ final class AudioIO {
  static void render(Input in,File dest,long start,long count,Enhancer.Bank bank,Enhancer.Config cfg,int bits,boolean original,AtomicBoolean cancel,Progress progress)throws Exception{
   if(start<0||count<=0||start+count>in.frames)throw new IOException("Intervalo inválido");Enhancer.Processor p=original?null:new Enhancer.Processor(bank,in.rate,cfg,in.stereo);
   try(RandomAccessFile raw=new RandomAccessFile(in.raw,"r");DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(dest),65536))){
-   header(out,in.rate,count,bits);raw.seek(start*in.channels*2L);double[] m=new double[Enhancer.H],s=new double[Enhancer.H];byte[] bytes=new byte[Enhancer.H*in.channels*2];long read=0,written=0;int previous=0;
+   header(out,in.rate,count,bits);raw.seek(start*in.channels*2L);double[] m=new double[Enhancer.H],s=new double[Enhancer.H];byte[] bytes=new byte[Enhancer.H*in.channels*2],encoded=new byte[Enhancer.H*2*(bits/8)];long read=0,written=0;int previous=0;
    while(read<count||(!original&&written<count)){check(cancel);java.util.Arrays.fill(m,0);java.util.Arrays.fill(s,0);int n=(int)Math.min(Enhancer.H,count-read);if(n>0)raw.readFully(bytes,0,n*in.channels*2);
     for(int i=0;i<n;i++){int j=i*in.channels*2;double l=(short)((bytes[j]&255)|(bytes[j+1]<<8))/32768.,r=in.channels==2?(short)((bytes[j+2]&255)|(bytes[j+3]<<8))/32768.:l;m[i]=(l+r)*.5;s[i]=(l-r)*.5;}
-    if(original){for(int i=0;i<n;i++){sample(out,m[i]+s[i],bits);sample(out,m[i]-s[i],bits);}written+=n;}
-    else{double[][] a=p.process(m,s);for(int i=0;i<previous;i++){sample(out,a[0][i],bits);sample(out,a[1][i],bits);}written+=previous;previous=n;}
+    if(original){int pos=0;for(int i=0;i<n;i++){pos=encode(encoded,pos,m[i]+s[i],bits);pos=encode(encoded,pos,m[i]-s[i],bits);}out.write(encoded,0,pos);written+=n;}
+    else{double[][] a=p.process(m,s);int pos=0;for(int i=0;i<previous;i++){pos=encode(encoded,pos,a[0][i],bits);pos=encode(encoded,pos,a[1][i],bits);}out.write(encoded,0,pos);written+=previous;previous=n;}
     read+=n;if(written==count||written/in.rate!=(written-previous)/in.rate)progress.set(original?"Preparando original":"Restaurando y espacializando",Math.min(100,(int)(written*100/count)));
    }
   }
  }
- static void sample(DataOutputStream d,double v,int bits)throws IOException{long scale=1L<<(bits-1);le(d,Math.max(-scale,Math.min(scale-1,Math.round(v*scale))),bits/8);}
+ static int encode(byte[] out,int pos,double v,int bits){long scale=1L<<(bits-1),x=Math.max(-scale,Math.min(scale-1,Math.round(v*scale)));out[pos++]=(byte)x;out[pos++]=(byte)(x>>8);if(bits==24)out[pos++]=(byte)(x>>16);return pos;}
 }
