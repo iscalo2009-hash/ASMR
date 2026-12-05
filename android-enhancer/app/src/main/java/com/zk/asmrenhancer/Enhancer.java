@@ -8,6 +8,7 @@ public final class Enhancer {
  public static final int H=512,N=2048;
  public static class Config {
   public double target=-27, maxGain=30, noiseDb=2, width=.8, motion=.65, near=.8;
+  public double quietDb=-62,typicalDb=-52,activeDb=-36;public boolean automatic=false;
   public int mode=0; // 0 adaptive, 1 stationary, 2 left/right slow, 3 original stereo
  }
  public static final class Bank {
@@ -36,12 +37,12 @@ public final class Enhancer {
   final int rate;final Config cfg;final FFT fft=new FFT();final double[][][] hr=new double[18][2][N],hi=new double[18][2][N];
   final double[] prev=new double[H],prevSide=new double[H],win=new double[2*H],re=new double[N],im=new double[N],tr=new double[N],ti=new double[N],floor=new double[N/2+1],mask=new double[N/2+1];
   final double[][] ola=new double[2][N],out=new double[2][H];
-  double slowRms=.002,quiet=.0005,amp=1,limit=1,phase=0,pan=0,hp=0,last=0;long blocks=0;final boolean stereo;
+  double slowRms=.002,quiet=.0005,amp=1,limit=1,phase=0,pan=0,hp=0,last=0;long blocks=0;final boolean stereo;double sceneAge=0,sceneTarget=0,sceneHold=7,quietTime=0,proximity=.82;int scene=0;
   public double inputDb=-100,outputDb=-100,position=0;
   public Processor(Bank bank,int rate,Config c,boolean stereo){
    if(rate<16000||rate>96000)throw new IllegalArgumentException("Frecuencia no admitida");this.rate=rate;cfg=c;this.stereo=stereo;
    for(int i=0;i<win.length;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/win.length);
-   Arrays.fill(mask,1);
+   Arrays.fill(mask,1);if(c.automatic){quiet=gain(c.quietDb);slowRms=gain(c.activeDb);amp=clamp(gain(c.target-c.activeDb),1,gain(c.maxGain));}
    for(int j=0;j<18;j++)for(int e=0;e<2;e++){float[] v=bank.taps[j][e];double ratio=rate/48000.0;int len=Math.min(N-2*H+1,(int)Math.ceil(v.length*ratio));
     for(int k=0;k<len;k++){double t=k/ratio;int a=Math.min(v.length-1,(int)t);double frac=t-a;hr[j][e][k]=v[a]*(1-frac)+v[Math.min(v.length-1,a+1)]*frac;}
     fft.run(hr[j][e],hi[j][e],false);
@@ -53,17 +54,18 @@ public final class Enhancer {
    for(int k=0;k<H;k++){double v=mid[k];hp=v-last+Math.exp(-2*Math.PI*42/rate)*hp;last=v;mid[k]=hp;sum+=hp*hp;peak=Math.max(peak,Math.abs(hp));}
    double rms=Math.sqrt(sum/H+1e-14);inputDb=20*Math.log10(rms);
    quiet+= (rms<quiet?.035:.00035)*(rms-quiet);quiet=clamp(quiet,.00005,.02);
-   boolean active=rms>Math.max(.00035,quiet*2.3);
+   boolean active=rms>Math.max(.00018,quiet*1.75);
    double a=1-Math.exp(-dt/(rms>slowRms?.07:.8));
    if(active)slowRms+=a*(rms-slowRms);
    double want=clamp(gain(cfg.target)/Math.max(.0003,slowRms),gain(-12),gain(cfg.maxGain));
-   if(active){double k=1-Math.exp(-dt/(want<amp?.075:1.15));amp+=k*(want-amp);}
+   if(cfg.automatic){double relative=clamp((inputDb-cfg.quietDb-1)/13,0,1);double softTarget=cfg.target-8+relative*8;double local=clamp(gain(softTarget)/Math.max(rms,.00015),gain(-12),gain(cfg.maxGain));double baseline=clamp(gain(cfg.target-cfg.activeDb),1,gain(cfg.maxGain));want=relative*(.55*want+.45*local)+(1-relative)*baseline;want=Math.min(want,.62/Math.max(peak,.0001));double k=1-Math.exp(-dt/(want<amp?.045:.9));amp+=k*(want-amp);}else if(active){double k=1-Math.exp(-dt/(want<amp?.075:1.15));amp+=k*(want-amp);}
    // Activity-aware trajectory: slow movement, slower during energetic transients. No semantic inference.
    double motion=cfg.mode==0?cfg.motion:cfg.mode==2?1:0;
    phase+=dt*(.14+.10*motion)*(active?.55:1.0);
    double desired=Math.sin(phase)*75*motion*cfg.width;
+   if(cfg.automatic){sceneAge+=dt;quietTime=active?0:quietTime+dt;if(sceneAge>sceneHold&&(quietTime>.28||sceneAge>sceneHold+9)){scene++;double[] route={-64,-64,0,64,64,0,-75,0,75,0};sceneTarget=route[scene%route.length];sceneAge=0;sceneHold=6+(scene*7%9);}desired=sceneTarget;double targetNear=.92-.23*clamp((inputDb-cfg.activeDb)/13,0,1);proximity+=(1-Math.exp(-dt/2.2))*(targetNear-proximity);}
    if(cfg.mode==1||cfg.mode==3)desired=0;
-   pan+=(1-Math.exp(-dt/.55))*(desired-pan);position=pan;
+   pan+=(1-Math.exp(-dt/(cfg.automatic?1.35:.55)))*(desired-pan);position=pan;
    Arrays.fill(re,0);Arrays.fill(im,0);
    for(int k=0;k<H;k++){re[k]=prev[k]*win[k];re[k+H]=mid[k]*win[k+H];}
    fft.run(re,im,false);
@@ -76,7 +78,7 @@ public final class Enhancer {
     if(cfg.noiseDb<=0)target=1;mask[k]+=(target-mask[k])*.2;
    }
    double u=clamp((pan+80)/20,0,8),f=u-Math.floor(u);int j=(int)Math.floor(u),j2=Math.min(8,j+1);
-   double near=clamp(cfg.near,0,1),spatial=cfg.mode==3?0:1;
+   double near=clamp(cfg.automatic?proximity:cfg.near,0,1),spatial=cfg.mode==3?0:1;
    for(int e=0;e<2;e++){
     for(int k=0;k<N;k++){int bin=k<=N/2?k:N-k;double g=mask[bin]*amp;
      double ar=(hr[j][e][k]*(1-f)+hr[j2][e][k]*f)*near+(hr[9+j][e][k]*(1-f)+hr[9+j2][e][k]*f)*(1-near);
