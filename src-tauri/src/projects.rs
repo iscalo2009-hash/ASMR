@@ -72,3 +72,53 @@ fn mix_stems(dir:&Path,rate:u32,total:u64,levels:&[(StemInfo,f64)],offset:u64,co
 pub async fn project_stem_audio(app:tauri::AppHandle,id:String,levels:Vec<StemLevel>,offset:u64,count:u64)->R<String>{let(dir,rate,total)=session(&app,&id)?;let levels=checked_levels(&dir,total,&levels)?;Ok(STANDARD.encode(mix_stems(&dir,rate,total,&levels,offset,count)?))}
 #[tauri::command]
 pub async fn project_stem_export(app:tauri::AppHandle,id:String,levels:Vec<StemLevel>)->R<String>{let(dir,rate,total)=session(&app,&id)?;let levels=checked_levels(&dir,total,&levels)?;if total==0||total> (u32::MAX as u64-37)/6{return Err("Exportación vacía o supera el límite WAV".into())}let stamp=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos();let path=dir.join(format!("remezcla-{}.wav",stamp));let temp=dir.join(format!("remezcla-{}.partial",stamp));let r=(||->R<String>{let mut file=OpenOptions::new().write(true).create_new(true).open(&temp).map_err(err)?;file.write_all(&header(rate,2,(total*6)as u32)).map_err(err)?;let mut at=0;while at<total{let n=(total-at).min(rate as u64*2);file.write_all(&mix_stems(&dir,rate,total,&levels,at,n)?).map_err(err)?;at+=n;}file.sync_all().map_err(err)?;drop(file);fs::rename(&temp,&path).map_err(err)?;Ok(path.to_string_lossy().into_owned())})();if r.is_err(){let _=fs::remove_file(temp);}r}
+
+fn render_stems(dir:&Path,rate:u32,total:u64,levels:&[(StemInfo,f64)],clips:&[Clip],offset:u64,count:u64)->R<Vec<u8>>{
+ let len=duration(clips);if offset>len||count>len-offset||count>rate as u64*2{return Err("Rango de remezcla inválido".into())}let mut out=Vec::with_capacity(count as usize*6);let mut timeline=0;let end=offset+count;
+ for c in clips{let n=c.end-c.start;let a=offset.max(timeline);let b=end.min(timeline+n);if b>a{let pos=a-timeline;let num=b-a;let mut mix=vec![0f64;num as usize*2];for(s,gain)in levels{if *gain==0.{continue}let data=read_stem(dir,rate,total,s,c.start+pos,num)?;for(i,x)in data.chunks_exact(3).enumerate(){mix[i]+=read24(x)*gain;}}let mut bytes=vec![0u8;num as usize*6];for(i,x)in bytes.chunks_exact_mut(3).enumerate(){write24((mix[i]*clip_gain(c,pos+i as u64/2)).clamp(-1.,1.),x)}out.extend_from_slice(&bytes);}timeline+=n;if timeline>=end{break}}
+ if out.len()!=count as usize*6{return Err("Remezcla incompleta".into())}Ok(out)
+}
+#[tauri::command]
+pub async fn project_mix_audio(app:tauri::AppHandle,id:String,levels:Vec<StemLevel>,edit:Edit,offset:u64,count:u64)->R<String>{let(dir,rate,total)=session(&app,&id)?;validate(&edit,total)?;let levels=checked_levels(&dir,total,&levels)?;Ok(STANDARD.encode(render_stems(&dir,rate,total,&levels,&edit.binaural,offset,count)?))}
+use flacenc::{bitsink::ByteSink,component::{BitRepr,StreamInfo},config,error::Verify,source::{Context,Fill,FrameBuf}};
+use ogg::writing::{PacketWriter,PacketWriteEndInfo};
+use opus::{Application,Bitrate,Channels,Encoder};
+
+fn flac_write<F>(out:&mut File,rate:u32,ch:u16,frames:u64,mut read:F)->R<()> where F:FnMut(u64,u64)->R<Vec<u8>>{
+ if frames==0||frames>=(1u64<<36){return Err("Duración FLAC inválida".into())}
+ const BLOCK:usize=4096;
+ let config=config::Encoder::default().into_verified().map_err(|_|"Configuración FLAC inválida")?;
+ let mut si=StreamInfo::new(rate as usize,ch as usize,24).map_err(err)?;
+ let mut fb=FrameBuf::with_size(ch as usize,BLOCK).map_err(err)?;
+ let mut ctx=Context::new(24,ch as usize);
+ out.write_all(b"fLaC\x80\x00\x00\x22").map_err(err)?;out.write_all(&[0u8;34]).map_err(err)?;
+ let mut at=0;let mut frame=0;while at<frames{let count=(frames-at).min(BLOCK as u64);let pcm=read(at,count)?;if pcm.len()!=count as usize*ch as usize*3{return Err("PCM incompleto".into())}
+ fb.fill_le_bytes(&pcm,3).map_err(err)?;ctx.fill_le_bytes(&pcm,3).map_err(err)?;
+ let coded=flacenc::encode_fixed_size_frame(&config,&fb,frame,&si).map_err(err)?;si.update_frame_info(&coded);let mut sink=ByteSink::new();coded.write(&mut sink).map_err(|_|"Error codificando trama FLAC")?;out.write_all(sink.as_slice()).map_err(err)?;at+=count;frame+=1;}
+ si.set_block_sizes(BLOCK,BLOCK).map_err(err)?;si.set_total_samples(frames as usize);si.set_md5_digest(&ctx.md5_digest());let mut sink=ByteSink::new();si.write(&mut sink).map_err(|_|"Error STREAMINFO")?;if sink.as_slice().len()!=34{return Err("STREAMINFO inválido".into())}out.seek(SeekFrom::Start(8)).map_err(err)?;out.write_all(sink.as_slice()).map_err(err)?;Ok(())
+}
+fn opus_write<F>(out:&mut File,rate:u32,ch:u16,frames:u64,kbps:u32,mut read:F)->R<()> where F:FnMut(u64,u64)->R<Vec<u8>>{
+ if rate!=48000||frames==0||![96,128,192,256].contains(&kbps){return Err("Opus requiere 48 kHz y bitrate válido".into())}
+ let channels=if ch==1{Channels::Mono}else{Channels::Stereo};let mut enc=Encoder::new(rate,channels,Application::Audio).map_err(err)?;
+ enc.set_bitrate(Bitrate::Bits((kbps*1000) as i32)).map_err(err)?;enc.set_complexity(10).map_err(err)?;enc.set_vbr(true).map_err(err)?;enc.set_dtx(false).map_err(err)?;enc.set_force_channels(Some(channels)).map_err(err)?;
+ let skip=enc.get_lookahead().map_err(err)? as u16;let end=frames+skip as u64;let serial=0x41534d52;let mut writer=PacketWriter::new(out);
+ let mut head=b"OpusHead".to_vec();head.extend_from_slice(&[1,ch as u8]);head.extend_from_slice(&skip.to_le_bytes());head.extend_from_slice(&rate.to_le_bytes());head.extend_from_slice(&[0,0,0]);writer.write_packet(head,serial,PacketWriteEndInfo::EndPage,0).map_err(err)?;
+ let vendor=b"ASMR Creator";let mut tags=b"OpusTags".to_vec();tags.extend_from_slice(&(vendor.len() as u32).to_le_bytes());tags.extend_from_slice(vendor);tags.extend_from_slice(&0u32.to_le_bytes());writer.write_packet(tags,serial,PacketWriteEndInfo::EndPage,0).map_err(err)?;
+ let mut at=0u64;let mut packet=vec![0u8;4000];let mut samples=vec![0f32;960*ch as usize];while at<end{samples.fill(0.);let n=frames.saturating_sub(at).min(960);if n>0{let pcm=read(at,n)?;if pcm.len()!=n as usize*ch as usize*3{return Err("PCM incompleto".into())}for(i,x)in pcm.chunks_exact(3).enumerate(){samples[i]=read24(x)as f32;}}let bytes=enc.encode_float(&samples,&mut packet).map_err(err)?;at+=960;let last=at>=end;writer.write_packet(packet[..bytes].to_vec(),serial,if last{PacketWriteEndInfo::EndStream}else{PacketWriteEndInfo::NormalPacket},at.min(end)).map_err(err)?;}Ok(())
+}
+#[tauri::command]
+pub async fn project_export_format(app:tauri::AppHandle,id:String,track:String,edit:Edit,levels:Option<Vec<StemLevel>>,format:String,kbps:u32)->R<String>{
+ let(dir,rate,total)=session(&app,&id)?;validate(&edit,total)?;if !["wav","flac","opus"].contains(&format.as_str()){return Err("Formato inválido".into())}
+ let ch=if levels.is_some(){2}else{track_info(&track)?};let clips=if ch==1{&edit.voice}else{&edit.binaural};let frames=duration(clips);if frames==0{return Err("Pista vacía".into())}
+ let lv=levels.as_ref().map(|l|checked_levels(&dir,total,l)).transpose()?;let mut read=|at,n|if let Some(l)=&lv{render_stems(&dir,rate,total,l,clips,at,n)}else{render(&dir,rate,total,&track,clips,at,n)};
+ let stamp=SystemTime::now().duration_since(UNIX_EPOCH).map_err(err)?.as_nanos();let name=format!("{}-{}.{}",if lv.is_some(){"remezcla"}else{"edicion"},stamp,format);let path=dir.join(&name);let temp=dir.join(format!("{}.partial",name));
+ let result=(||->R<String>{let mut out=OpenOptions::new().write(true).create_new(true).open(&temp).map_err(err)?;match format.as_str(){"flac"=>flac_write(&mut out,rate,ch,frames,&mut read)?,"opus"=>opus_write(&mut out,rate,ch,frames,kbps,&mut read)?,_=>{let bytes=frames.checked_mul(ch as u64*3).ok_or("Tamaño inválido")?;if bytes>u32::MAX as u64-37{return Err("WAV supera 4 GB; usa FLAC".into())}out.write_all(&header(rate,ch,bytes as u32)).map_err(err)?;let mut at=0;while at<frames{let n=(frames-at).min(rate as u64*2);out.write_all(&read(at,n)?).map_err(err)?;at+=n;}if bytes%2!=0{out.write_all(&[0]).map_err(err)?}}}out.sync_all().map_err(err)?;drop(out);fs::rename(&temp,&path).map_err(err)?;Ok(path.to_string_lossy().into_owned())})();if result.is_err(){let _=fs::remove_file(temp);}result
+}
+#[cfg(test)]mod tests{
+ use super::*;
+ #[test]fn codecs_keep_duration_and_flac_samples(){let dir=std::env::temp_dir().join(format!("creator-codec-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));fs::create_dir(&dir).unwrap();let frames=5003u64;let pcm:Vec<i32>=(0..frames*2).map(|i|((i as i32*103)%400001)-200000).collect();let make=|at:u64,n:u64|->R<Vec<u8>>{Ok(pcm[(at*2)as usize..((at+n)*2)as usize].iter().flat_map(|x|x.to_le_bytes()[..3].to_vec()).collect())};
+ let fp=dir.join("test.flac");{let mut out=File::create(&fp).unwrap();flac_write(&mut out,48000,2,frames,make).unwrap();}let mut reader=claxon::FlacReader::open(&fp).unwrap();assert_eq!(reader.streaminfo().bits_per_sample,24);assert_eq!(reader.streaminfo().samples,Some(frames));assert_eq!(reader.samples().collect::<Result<Vec<_>,_>>().unwrap(),pcm);
+ let op=dir.join("test.opus");{let mut out=File::create(&op).unwrap();opus_write(&mut out,48000,2,frames,192,make).unwrap();}let mut reader=ogg::reading::PacketReader::new(File::open(&op).unwrap());let head=reader.read_packet().unwrap().unwrap();assert_eq!(&head.data[..8],b"OpusHead");let skip=u16::from_le_bytes([head.data[10],head.data[11]]) as u64;let mut end=0;while let Some(p)=reader.read_packet().unwrap(){end=p.absgp_page();}assert_eq!(end,frames+skip);drop(reader);drop(pcm);let _=fs::remove_dir_all(dir);
+ }
+}
+
