@@ -13,7 +13,7 @@ final class AudioIO {
  static Input decode(Context context,Uri uri,File dest,AtomicBoolean cancel,Progress progress)throws Exception{
   MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;Input data=new Input(dest);double sum=0,side=0,peak=0;long frames=0;
   try{ex.setDataSource(context,uri,null);int track=-1;MediaFormat fmt=null;for(int i=0;i<ex.getTrackCount();i++){MediaFormat f=ex.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("audio/")){track=i;fmt=f;break;}}
-   if(track<0)throw new IOException("No se encontró audio");ex.selectTrack(track);long duration=fmt.containsKey(MediaFormat.KEY_DURATION)?fmt.getLong(MediaFormat.KEY_DURATION):0;
+   if(track<0)throw new IOException("No se encontró audio");ex.selectTrack(track);long duration=fmt.containsKey(MediaFormat.KEY_DURATION)?fmt.getLong(MediaFormat.KEY_DURATION):0;if(duration>0){long estimate=(long)(duration/1000000.0*fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)*(fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)*2L+6));if(dest.getUsableSpace()<estimate+32L*1024*1024&&dest.getParentFile().getUsableSpace()<estimate+32L*1024*1024)throw new IOException("Libera espacio para el audio temporal y el WAV final");}
    codec=MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));fmt.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);codec.configure(fmt,null,null,0);codec.start();
    data.rate=fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE);data.channels=fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
    if(data.channels<1||data.channels>2||data.rate<16000||data.rate>96000)throw new IOException("Importa audio mono/estéreo de 16 a 96 kHz");
