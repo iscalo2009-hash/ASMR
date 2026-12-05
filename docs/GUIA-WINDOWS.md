@@ -11,3 +11,5 @@
 - Comprueba los clips de biblioteca reales antes de usarlos. Su número depende del paquete incluido.
 - Prueba grabaciones de varias horas con suficiente espacio en disco. El consumo de 8 stems más voz/mezcla es aproximadamente 9.85 GB/h a 48 kHz PCM24.
 - GPU neuronal es experimental y no necesaria: CPU oficial por defecto.
+
+Los archivos de release incluyen SHA256.txt para comprobar la integridad del instalador.
