@@ -13,3 +13,6 @@
 - GPU neuronal es experimental y no necesaria: CPU oficial por defecto.
 
 Los archivos de release incluyen SHA256.txt para comprobar la integridad del instalador.
+
+## Tutorial y novedades
+El botón Ayuda · tutoriales abre una guía de nueve pasos con resaltado de controles, tareas de práctica y temas individuales. La bienvenida es opcional y se recuerda por versión en almacenamiento local. No activa automáticamente micrófono ni grabación. La guía se oculta durante la captura.
